@@ -90,7 +90,7 @@ builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
 
-// Apply pending migrations automatically on startup
+// Apply pending migrations and initialize database on startup
 try
 {
     var logger = app.Services.GetRequiredService<ILogger<Program>>();
@@ -107,12 +107,59 @@ try
 catch (Exception ex)
 {
     var logger = app.Services.GetRequiredService<ILogger<Program>>();
-    logger.LogError(ex, "Fatal error during database initialization. Application will not start.");
-    throw;
+    
+    var failurePolicy = app.Configuration.GetValue<string>("Startup:DatabaseFailurePolicy") 
+        ?? (app.Environment.IsDevelopment() ? "throw" : "warn");
+
+    logger.LogError(ex, 
+        "Database initialization failed. Policy: {FailurePolicy}. " +
+        (failurePolicy == "throw" ? "Application will not start." : "Application will start with limited functionality."),
+        failurePolicy);
+
+    if (failurePolicy == "throw")
+    {
+        throw;
+    }
+    // else: log warning and allow startup to continue
 }
 
 app.UseCors("AllowBlazor");
 app.UseAuthentication();
+
+// Health and readiness endpoints
+app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }))
+    .WithName("Liveness")
+    .WithOpenApi()
+    .ExcludeFromDescription();
+
+app.MapGet("/health/ready", async (StomDbContext db, ILogger<Program> logger) =>
+{
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync();
+        if (!canConnect)
+        {
+            logger.LogWarning("Readiness check: database connection failed");
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        var appliedMigrations = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+        return Results.Ok(new 
+        { 
+            status = "ready",
+            database = "connected",
+            migrationsApplied = appliedMigrations.Count
+        });
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Readiness check failed");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+})
+.WithName("Readiness")
+.WithOpenApi()
+.ExcludeFromDescription();
 
 if (app.Environment.IsDevelopment())
 {
