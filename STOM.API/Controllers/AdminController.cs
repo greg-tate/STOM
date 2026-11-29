@@ -46,14 +46,25 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("competitions/{id}/brackets")]
-    public async Task<ActionResult<List<Tournament>>> GenerateBrackets(int id)
+    public async Task<ActionResult<BracketGenerationResult>> GenerateBrackets(int id)
     {
-        var brackets = await _bracketGenerator.GenerateAsync(id);
+        var result = await _bracketGenerator.GenerateAsync(id);
 
-        var userId = User.Identity?.Name ?? "Unknown";
-        await _auditService.LogAsync("Tournament brackets generated", id, userId, $"Brackets for competition {id}");
+        if (result.IsSuccessful)
+        {
+            var userId = User.Identity?.Name ?? "Unknown";
+            await _auditService.LogAsync(
+                "Tournament brackets generated",
+                id,
+                userId,
+                $"Generated {result.GeneratedGameCount} games ({result.RoundCount} rounds) for tournament '{result.TournamentName}'");
 
-        return Ok(brackets);
+            return Ok(result);
+        }
+        else
+        {
+            return BadRequest(result);
+        }
     }
 
     [HttpPost("players/import-bulk")]
