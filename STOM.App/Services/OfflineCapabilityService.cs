@@ -1,5 +1,6 @@
 using Microsoft.JSInterop;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace STOM.App.Services;
 
@@ -8,7 +9,9 @@ public class OfflineCapabilityService : IAsyncDisposable
     private readonly IJSRuntime _jsRuntime;
     private readonly IWebAssemblyHostEnvironment _hostEnvironment;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<OfflineCapabilityService> _logger;
     private bool _isOnline = true;
+    private bool _useCachedData;
     private bool _isInitialized;
     private DotNetObjectReference<OfflineCapabilityService>? _dotNetRef;
     private string? _listenerId;
@@ -19,11 +22,13 @@ public class OfflineCapabilityService : IAsyncDisposable
     public OfflineCapabilityService(
         IJSRuntime jsRuntime,
         IWebAssemblyHostEnvironment hostEnvironment,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<OfflineCapabilityService>? logger)
     {
         _jsRuntime = jsRuntime;
         _hostEnvironment = hostEnvironment;
         _configuration = configuration;
+        _logger = logger ?? NullLogger<OfflineCapabilityService>.Instance;
     }
 
     public async Task InitializeAsync()
@@ -45,11 +50,23 @@ public class OfflineCapabilityService : IAsyncDisposable
                 "window.registerServiceWorkerIfEnabled",
                 _hostEnvironment.IsDevelopment(),
                 enableServiceWorkerInDevelopment);
+
+            try
+            {
+                _useCachedData = await _jsRuntime.InvokeAsync<bool>("window.getUseCachedDataPreference");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to read cache preference. Defaulting to disabled.");
+                _useCachedData = false;
+            }
+
             _isInitialized = true;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error initializing offline capability: {ex.Message}");
+            _logger.LogError(ex, "Error initializing offline capability service.");
+            throw;
         }
         finally
         {
@@ -67,6 +84,22 @@ public class OfflineCapabilityService : IAsyncDisposable
     public bool IsOnline => _isOnline;
 
     public bool IsOffline => !_isOnline;
+
+    public bool UseCachedData => _useCachedData;
+
+    public async Task SetUseCachedDataAsync(bool useCachedData)
+    {
+        _useCachedData = useCachedData;
+
+        try
+        {
+            await _jsRuntime.InvokeVoidAsync("window.setUseCachedDataPreference", useCachedData);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist cached-data preference.");
+        }
+    }
 
     public async Task<bool> CheckNetworkAsync()
     {

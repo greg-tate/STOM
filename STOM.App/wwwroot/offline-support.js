@@ -118,3 +118,21 @@ window.getLocalStorageKeys = function () {
 window.isOnline = function () {
     return navigator.onLine;
 };
+
+window.setUseCachedDataPreference = function (enabled) {
+    try {
+        localStorage.setItem('stom-use-cached-data', JSON.stringify(Boolean(enabled)));
+    } catch (e) {
+        console.error('Error setting cached-data preference:', e);
+    }
+};
+
+window.getUseCachedDataPreference = function () {
+    try {
+        const value = localStorage.getItem('stom-use-cached-data');
+        return value ? JSON.parse(value) === true : false;
+    } catch (e) {
+        console.error('Error reading cached-data preference:', e);
+        return false;
+    }
+};

@@ -37,9 +37,15 @@ public class ApiService
         }
         catch (HttpRequestException ex) when (IsNetworkFailure(ex))
         {
-            _logger.LogInformation("Offline: returning cached games");
-            var cached = await _cacheService.GetCachedGamesAsync();
-            return cached ?? new();
+            if (_offlineCapabilityService.UseCachedData)
+            {
+                _logger.LogInformation("Offline: returning cached games by user selection");
+                var cached = await _cacheService.GetCachedGamesAsync();
+                return cached ?? new();
+            }
+
+            _logger.LogInformation("Offline: cached games not returned because cached-data mode is disabled");
+            return new();
         }
         catch (Exception ex)
         {
@@ -47,11 +53,18 @@ public class ApiService
 
             if (_offlineCapabilityService.IsOffline)
             {
-                _logger.LogInformation("Offline: returning cached games");
-                var cached = await _cacheService.GetCachedGamesAsync();
-                if (cached != null)
+                if (_offlineCapabilityService.UseCachedData)
                 {
-                    return cached;
+                    _logger.LogInformation("Offline: returning cached games by user selection");
+                    var cached = await _cacheService.GetCachedGamesAsync();
+                    if (cached != null)
+                    {
+                        return cached;
+                    }
+                }
+                else
+                {
+                    _logger.LogInformation("Offline: cached games not returned because cached-data mode is disabled");
                 }
             }
 
@@ -73,9 +86,15 @@ public class ApiService
         }
         catch (HttpRequestException ex) when (IsNetworkFailure(ex))
         {
-            _logger.LogInformation("Offline: returning cached game {GameId}", gameId);
-            var cached = await _cacheService.GetCachedGameAsync(gameId);
-            return cached;
+            if (_offlineCapabilityService.UseCachedData)
+            {
+                _logger.LogInformation("Offline: returning cached game {GameId} by user selection", gameId);
+                var cached = await _cacheService.GetCachedGameAsync(gameId);
+                return cached;
+            }
+
+            _logger.LogInformation("Offline: cached game {GameId} not returned because cached-data mode is disabled", gameId);
+            return null;
         }
         catch (Exception ex)
         {
@@ -83,11 +102,18 @@ public class ApiService
 
             if (_offlineCapabilityService.IsOffline)
             {
-                _logger.LogInformation("Offline: returning cached game {GameId}", gameId);
-                var cached = await _cacheService.GetCachedGameAsync(gameId);
-                if (cached != null)
+                if (_offlineCapabilityService.UseCachedData)
                 {
-                    return cached;
+                    _logger.LogInformation("Offline: returning cached game {GameId} by user selection", gameId);
+                    var cached = await _cacheService.GetCachedGameAsync(gameId);
+                    if (cached != null)
+                    {
+                        return cached;
+                    }
+                }
+                else
+                {
+                    _logger.LogInformation("Offline: cached game {GameId} not returned because cached-data mode is disabled", gameId);
                 }
             }
 

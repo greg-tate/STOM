@@ -30,7 +30,7 @@ This review is based on a read-only review of the current solution. It does not 
 - Authenticated requests without the required role receive `403 Forbidden`.
 - Client-side role checks cannot be bypassed by calling the API directly.
 
-## 2. Offline support is disabled or never initialized
+## 2. ✅ Offline support is disabled or never initialized
 
 ### Issues with offline support
 

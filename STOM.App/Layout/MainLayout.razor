@@ -37,6 +37,14 @@
                     {
                         <small class="text-muted ms-2">@SyncStatus</small>
                     }
+                    <div class="form-check form-switch ms-2">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="useCachedDataToggle"
+                               checked="@UseCachedData"
+                               @onchange="ToggleCachedData" />
+                        <label class="form-check-label" for="useCachedDataToggle">Use cached data</label>
+                    </div>
                 </div>
             </div>
         </div>
@@ -50,12 +58,14 @@
 @code {
     private int PendingCount;
     private string SyncStatus = string.Empty;
+    private bool UseCachedData;
     private string StatusClass = "badge bg-success";
     private string StatusTitle = "Online";
 
     protected override async Task OnInitializedAsync()
     {
         await AppInitializationService.InitializeAsync();
+        UseCachedData = OfflineCapabilityService.UseCachedData;
         OfflineCapabilityService.OnlineStatusChanged += HandleOnlineStatusChanged;
         SyncService.SyncStatusChanged += HandleSyncStatusChanged;
         UpdateStatus();
@@ -95,6 +105,20 @@
         SyncStatus = "Syncing...";
         await SyncService.TrySyncAsync();
         UpdateStatus();
+    }
+
+    private async Task ToggleCachedData(ChangeEventArgs e)
+    {
+        if (e.Value is bool boolValue)
+        {
+            UseCachedData = boolValue;
+        }
+        else if (!bool.TryParse(Convert.ToString(e.Value), out UseCachedData))
+        {
+            UseCachedData = false;
+        }
+
+        await OfflineCapabilityService.SetUseCachedDataAsync(UseCachedData);
     }
 
     public void Dispose()
