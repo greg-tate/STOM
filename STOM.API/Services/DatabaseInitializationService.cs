@@ -169,6 +169,23 @@ public class DatabaseInitializationService
     {
         try
         {
+            var seedTestData = _configuration.GetValue<bool>("DatabaseSettings:SeedTestData");
+            var allowSeedInNonDevelopment = _configuration.GetValue<bool>("DatabaseSettings:AllowTestDataSeedInNonDevelopment");
+
+            if (!seedTestData)
+            {
+                _logger.LogInformation("Test data seeding disabled by configuration.");
+                await _auditService.LogAsync("SEED_DISABLED", null, "System", "Test data seeding disabled by configuration");
+                return;
+            }
+
+            if (!IsDevelopment() && !allowSeedInNonDevelopment)
+            {
+                _logger.LogWarning("Test data seeding is enabled but blocked outside development environment.");
+                await _auditService.LogAsync("SEED_BLOCKED", null, "System", "Test data seeding blocked outside development");
+                return;
+            }
+
             // Only seed if tables are empty
             if (await dbContext.Games.AnyAsync())
             {
@@ -179,19 +196,20 @@ public class DatabaseInitializationService
 
             _logger.LogInformation("Seeding test data...");
             await _auditService.LogAsync("SEED_START", null, "System", "Starting database seed with test data");
+            var seedBaseDate = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
             // Create test Players
             var player = new Models.Player
             {
                 Name = "Test Player 1",
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = seedBaseDate
             };
             await dbContext.Players.AddAsync(player);
 
             player = new Models.Player
             {
                 Name = "Test Player 2",
-                CreatedAt = DateTime.UtcNow.AddDays(1)
+                CreatedAt = seedBaseDate.AddDays(1)
             };
             await dbContext.Players.AddAsync(player);
             await dbContext.SaveChangesAsync();
@@ -201,7 +219,7 @@ public class DatabaseInitializationService
             var competition = new Models.Competition
             {
                 Name = "Test Competition 1",
-                Date = DateTime.UtcNow,
+                Date = seedBaseDate,
                 Status = "Active"
             };
             await dbContext.Competitions.AddAsync(competition);
@@ -209,7 +227,7 @@ public class DatabaseInitializationService
             competition = new Models.Competition
             {
                 Name = "Test Competition 2",
-                Date = DateTime.UtcNow.AddDays(1),
+                Date = seedBaseDate.AddDays(1),
                 Status = "Active"
             };
             await dbContext.Competitions.AddAsync(competition);
@@ -220,7 +238,7 @@ public class DatabaseInitializationService
             var tournament = new Models.Tournament
             {
                 Name = "Test Tournament 1",
-                Date = DateTime.UtcNow,
+                Date = seedBaseDate,
                 Status = "Active"
             };
             await dbContext.Tournaments.AddAsync(tournament);
@@ -228,7 +246,7 @@ public class DatabaseInitializationService
             tournament = new Models.Tournament
             {
                 Name = "Test Tournament 2",
-                Date = DateTime.UtcNow.AddDays(1),
+                Date = seedBaseDate.AddDays(1),
                 Status = "Active"
             };
             await dbContext.Tournaments.AddAsync(tournament);
@@ -239,15 +257,15 @@ public class DatabaseInitializationService
             Models.Game game = new()
             {
                 Name = "Test Game 1",
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = seedBaseDate
             };
             await dbContext.Games.AddAsync(game);
             await dbContext.SaveChangesAsync();
 
             List<Models.Score> scores =
             [
-                new() { GameId = game.Id, Value = 10, CreatedAt = DateTime.UtcNow },
-                new() { GameId = game.Id, Value =  8, CreatedAt = DateTime.UtcNow }
+                new() { GameId = game.Id, Value = 10, CreatedAt = seedBaseDate },
+                new() { GameId = game.Id, Value =  8, CreatedAt = seedBaseDate.AddMinutes(1) }
             ];
             await dbContext.Scores.AddRangeAsync(scores);
             await dbContext.SaveChangesAsync();
@@ -256,15 +274,15 @@ public class DatabaseInitializationService
             game = new()
             {
                 Name = "Test Game 2",
-                CreatedAt = DateTime.UtcNow.AddHours(1)
+                CreatedAt = seedBaseDate.AddHours(1)
             };
             await dbContext.Games.AddAsync(game);
             await dbContext.SaveChangesAsync();
 
             scores =
             [
-                new() { GameId = game.Id, Value =  5, CreatedAt = DateTime.UtcNow.AddHours(1) },
-                new() { GameId = game.Id, Value = 17, CreatedAt = DateTime.UtcNow.AddHours(1) }
+                new() { GameId = game.Id, Value =  5, CreatedAt = seedBaseDate.AddHours(1) },
+                new() { GameId = game.Id, Value = 17, CreatedAt = seedBaseDate.AddHours(1).AddMinutes(1) }
             ];
             await dbContext.Scores.AddRangeAsync(scores);
             await dbContext.SaveChangesAsync();
