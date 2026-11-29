@@ -14,6 +14,8 @@ self.addEventListener('install', event => {
         });
       })
   );
+  // Don't skip waiting - could cause refresh
+  // self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -28,6 +30,8 @@ self.addEventListener('activate', event => {
       );
     })
   );
+  // Prevents immediate page refresh
+  // self.clients.claim();
 });
 
 self.addEventListener('fetch', event => {

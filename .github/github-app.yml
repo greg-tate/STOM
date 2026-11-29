@@ -1,0 +1,6 @@
+instructions: |
+  At the start of each session, read and follow `docs/skills/dev-request-skill.md`.
+  For investigations, report findings without editing files.
+  For implementation, provide a proposal and wait for approval before creating edits.
+  Leave approved edits unstaged and uncommitted unless the user explicitly requests otherwise.
+  Do not run builds, tests, git operations, or open pull requests unless explicitly requested.

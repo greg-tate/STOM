@@ -1,30 +1,33 @@
-// Register Service Worker (deferred to avoid blocking main thread)
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        // Use requestIdleCallback if available, otherwise defer with setTimeout
-        if ('requestIdleCallback' in window) {
-            requestIdleCallback(() => {
-                navigator.serviceWorker.register('/service-worker.js')
-                    .then(reg => {
-                        console.log('Service Worker registered successfully:', reg);
-                    })
-                    .catch(err => {
-                        console.log('Service Worker registration failed:', err);
-                    });
-            });
-        } else {
-            setTimeout(() => {
-                navigator.serviceWorker.register('/service-worker.js')
-                    .then(reg => {
-                        console.log('Service Worker registered successfully:', reg);
-                    })
-                    .catch(err => {
-                        console.log('Service Worker registration failed:', err);
-                    });
-            }, 0);
-        }
-    });
-}
+// // SERVICE WORKER DISABLED FOR DEVELOPMENT
+// // The service worker was causing infinite loops and blocking Blazor bootstrap
+// // Re-enable in production after fixing offline caching strategy
+
+// if ('serviceWorker' in navigator) {
+//     window.addEventListener('load', () => {
+//         // Use requestIdleCallback if available, otherwise defer with setTimeout
+//         if ('requestIdleCallback' in window) {
+//             requestIdleCallback(() => {
+//                 navigator.serviceWorker.register('/service-worker.js')
+//                     .then(reg => {
+//                         console.log('Service Worker registered successfully:', reg);
+//                     })
+//                     .catch(err => {
+//                         console.log('Service Worker registration failed:', err);
+//                     });
+//             });
+//         } else {
+//             setTimeout(() => {
+//                 navigator.serviceWorker.register('/service-worker.js')
+//                     .then(reg => {
+//                         console.log('Service Worker registered successfully:', reg);
+//                     })
+//                     .catch(err => {
+//                         console.log('Service Worker registration failed:', err);
+//                     });
+//             }, 0);
+//         }
+//     });
+// }
 
 // Setup online/offline status listener
 window.setupOnlineStatusListener = function (dotnetRef) {

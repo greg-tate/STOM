@@ -1,64 +1,61 @@
 # Dev Request Skill — Minimal Spec
 
-Purpose
-- Encode a two-step, solo-dev workflow for change proposals and optional uncommitted edits.
-- Ensure the agent never commits or opens PRs; the user manages all git commits with GitHub Desktop.
+## Purpose
 
-CLI Triggers / Example Prompts
-- "Outline proposed changes for <feature/path>"  (preview-only)
-- "Refine proposal: <clarification or constraints>"
-- "Create uncommitted edits for the last-approved proposal" (writes files but leaves them uncommitted)
+Define a repeatable workflow for reviewing, proposing, approving, and applying code changes.
 
-Flags
-- --preview-only : produce a human-readable plan or diff-like description, do not modify files.
-- --create-uncommitted : after explicit user confirmation, create the edits as uncommitted workspace changes.
+- Keep changes minimal and scoped.
+- Leave approved edits uncommitted unless the user explicitly requests otherwise.
+- Never perform git operations unless the user explicitly requests them.
 
-Agent Behavior
-0. For investigative requests (phrases like "investigate" or "explain" or "report" or "investigate and report" or "report here"), produce a written investigation and explanation in this conversation without making any code changes, workspace edits, or file modifications. Wait for explicit user confirmation before proposing or applying any edits.
-1. Always start with a CLI-only proposal (respect --preview-only or default to preview). The proposal must list files to change/create, exact hunks or pseudo-diff, rationale, and risk notes.
-2. Ask the user a concise confirmation question: "Refine or approve? (refine/approve)". If user replies "refine", accept refinement instructions and produce an updated proposal.
-3. Only when the user explicitly asks for "create uncommitted edits" (or uses --create-uncommitted) generate file edits in the workspace. Never stage, commit, push, or open PRs.
-4. When creating edits, ensure they are uncommitted only, do not commit, do not stage, do not create a PR, do not perform any git operations.
+## Triggers
 
-Safety & Constraints
-- No git operations (commit, branch, merge, push) are performed by the agent.
-- Keep changes minimal and surgically scoped to the files listed in the proposal.
-- If a requested change touches tests or DB migrations, warn about required local validation steps.
+- `Outline proposed changes for <feature or path>` requests a preview-only proposal.
+- `Refine proposal: <clarification or constraints>` updates an existing proposal.
+- `Create uncommitted edits for the last-approved proposal` applies an approved proposal as workspace changes.
 
-Examples
-- Preview-only request:
-  - User: "Outline proposed changes for improve-kml-parsing --preview-only"
-  - Agent: lists 3 files, shows diffs, and asks "Refine or approve?"
+## Flags
 
-- Create uncommitted edits:
-  - After approval, User: "Create uncommitted edits for the last-approved proposal"
-  - Agent: writes files, prints the file paths it changed, and shows the top diff. Files include the UNCOMMITTED header.
+- `--preview-only`: produce a human-readable proposal or diff-like description without modifying files.
+- `--create-uncommitted`: after explicit approval, create uncommitted workspace edits.
 
-Sample session transcript
-> Outline proposed changes for KmlDataService: avoid duplicate placemarks
+## Agent Behavior
 
-Agent:
-- Proposal: modify SharedClassLib/Data/KmlData/KmlDataService.cs (hunk shown)
-- Rationale: dedupe on Placemark.Id and geometry hash
-- Risk: migration-free; unit tests recommended
-- Question: "Refine or approve?"
+1. For investigative requests such as "investigate", "explain", or "report", provide the findings in the conversation without changing files.
+2. Do not propose or apply edits after an investigative request unless the user explicitly approves implementation.
+3. For implementation requests, start with a proposal unless the user explicitly requests direct edits.
+4. Apply the proposal only after explicit approval or a matching uncommitted-edit instruction.
+5. Keep proposals focused on the files and behavior that need to change.
+6. Leave approved workspace edits unstaged and uncommitted.
 
-User: "approve"
-User: "Create uncommitted edits"
+## Proposal Format
 
-Agent:
-- Created files: SharedClassLib/Data/KmlData/KmlDataService.cs (modified)
-- Note: edits are uncommitted. Commit locally with your tool when ready.
+For each proposed change, include:
 
-Maintenance
-- Keep this file minimal; expand only if new flags/behaviors are required.
+- Files to create or modify.
+- Exact hunks or concise pseudo-diffs.
+- Rationale.
+- Risk notes.
+- Required local validation or follow-up actions.
 
-Repository Build Policy
-- Do not run builds, tests, or compile the repository in any automated way. The user (greg-tate) will run builds locally and share build output for review. The agent must not execute build commands (for example, `dotnet build`, `dotnet test`), start background build processes, or otherwise perform compilation on the repository.
+End the proposal with:
 
-Repository Git Policy
-- Do not create branches, perform git operations, or run git CLI commands in this repository. The agent must not run commands such as `git checkout`, `git branch`, `git commit`, `git push`, `git merge`, or any other git actions. The user (greg-tate) will perform all git operations locally.
-- Never commit changes or create pull requests (PRs). All edits generated by the agent must remain uncommitted and any PRs must be created by the user.
-- When edits are generated by the agent, leave them as unstaged workspace changes and provide a summary of modified file paths and diffs. Do not stage or commit changes.
+`Refine or approve? (refine/approve)`
 
-Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+## Editing
+
+- Make only the changes covered by the approved proposal.
+- Do not stage or commit changes unless explicitly requested.
+- Do not branch, merge, rebase, push, or open pull requests unless explicitly requested.
+- Preserve unrelated uncommitted workspace changes.
+- Report the modified file paths and summarize the resulting diff.
+
+## Validation
+
+- Do not build, test, or compile unless the user's instructions authorize it.
+- If validation is required, describe the exact command or action for the user to run.
+- Warn about migrations, generated files, dependency changes, or test impact when applicable.
+
+## Maintenance
+
+Keep this file minimal and generic. Expand it only when a new workflow flag or behavior is required.

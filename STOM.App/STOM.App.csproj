@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
     <StaticWebAssetSpaFallbackEnabled>true</StaticWebAssetSpaFallbackEnabled>
+    <!-- Disable hot-reload for now - causing infinite loops -->
+    <BlazorWebAssemblyDisableBrowserToolsHotReload>true</BlazorWebAssemblyDisableBrowserToolsHotReload>
   </PropertyGroup>
 
   <ItemGroup>

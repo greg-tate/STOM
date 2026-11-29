@@ -12,6 +12,8 @@ builder.Services.AddScoped(sp =>
     var apiBaseAddress = $"http://{new Uri(builder.HostEnvironment.BaseAddress).Host}:5022/api/";
     return new HttpClient { BaseAddress = new Uri(apiBaseAddress) };
 });
+
+// Register all services - DO NOT initialize IndexedDB/Offline yet
 builder.Services.AddScoped<IndexedDbService>();
 builder.Services.AddScoped<ApiService>();
 builder.Services.AddScoped<AdminApiService>();
@@ -23,15 +25,13 @@ builder.Services.AddScoped<SyncService>();
 
 var host = builder.Build();
 
-// Initialize IndexedDB
-var indexedDb = host.Services.GetRequiredService<IndexedDbService>();
-await indexedDb.InitializeAsync();
-
-// Initialize offline storage
-var offlineStorage = host.Services.GetRequiredService<OfflineStorageService>();
-await offlineStorage.InitializeAsync();
-
+// Don't initialize offline services - let app load first
+// Initialize later if needed
 await host.RunAsync();
+
+
+
+
 
 
 
