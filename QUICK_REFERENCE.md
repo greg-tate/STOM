@@ -11,21 +11,41 @@
 
 ## API Endpoints
 
-| Method | Endpoint                 | Purpose                      |
-| ------ | ------------------------ | ---------------------------- |
-| GET    | `/api/games`             | List all games               |
-| GET    | `/api/games/{id}`        | Get game details             |
-| POST   | `/api/games/{id}/scores` | Add score to game            |
-| GET    | `/api/admin/audit-logs`  | View audit logs (SuperAdmin) |
+| Method | Endpoint                   | Purpose                      |
+| ------ | -------------------------- | ---------------------------- |
+| GET    | `/api/games`               | List all games               |
+| GET    | `/api/games/{id}`          | Get game details             |
+| POST   | `/api/games/{id}/scores`   | Add score to game            |
+| GET    | `/api/admin/audit-logs`    | View audit logs (SuperAdmin) |
+| GET    | `/api/config/server-info`  | Get server URL configuration |
+| GET    | `/health/live`             | Liveness check               |
+| GET    | `/health/ready`            | Readiness check              |
 
 ---
 
-## Ports
+## Ports and Launch URLs
 
-| Service  | Port | URL                     |
-|----------|------|-------------------------|
-| STOM.API | 5022 | <http://localhost:5022> |
-| STOM.App | 5173 | <http://localhost:5173> |
+| Service  | Port | Development URL       |
+|----------|------|-----------------------|
+| STOM.API | 5022 | http://localhost:5022 |
+| STOM.App | 5049 | http://localhost:5049 |
+
+**Swagger UI**: http://localhost:5022/swagger/index.html  
+**Scalar API**: http://localhost:5022/scalar/v1  
+
+**Note**: Both http and https ports are configured in `launchSettings.json`.
+
+---
+
+## LAN Access
+
+The app automatically resolves the correct API base URL based on the browser's host:
+
+- **From localhost**: Uses http://localhost:5022
+- **From LAN (10.x, 192.168.x, 172.16-31.x)**: Uses the same scheme and host as the browser, with API port 5022
+- **From remote**: Same as LAN; uses the actual hostname/IP with port 5022
+
+No code changes required—the app detects the access URL automatically.
 
 ---
 
@@ -48,18 +68,24 @@ cd STOM.API && dotnet ef migrations add YourMigrationName
 dotnet ef database update
 
 # View database
-sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB
+sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB_Dev
 > SELECT * FROM Games;
 > GO
 ```
 
 ---
 
-## Health Check
+## Health Checks
 
 ```powershell
-# Check API status
-curl http://localhost:5022/api/health/status
+# Check liveness (always returns 200)
+curl http://localhost:5022/health/live
+
+# Check readiness (returns 200 when database is ready, 503 otherwise)
+curl http://localhost:5022/health/ready
+
+# Get server configuration
+curl http://localhost:5022/api/config/server-info
 ```
 
 ---

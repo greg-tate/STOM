@@ -18,7 +18,7 @@ STOM/
 │       ├── BracketGenerator.cs
 │       └── PlayerImportService.cs
 │
-├── STOM.App/                 ← Blazor WASM PWA (Port 5173)
+├── STOM.App/                 ← Blazor WASM PWA (Port 5049)
 │   ├── Pages/
 │   │   ├── Index.razor              (Home & Role Selection)
 │   │   ├── Scorer/
@@ -28,6 +28,7 @@ STOM/
 │   │   └── SuperAdmin/
 │   │       └── AdminConsole.razor   (Admin console + audit logs)
 │   ├── Services/
+│   │   ├── ApiConfiguration.cs      (Dynamic API URL resolution)
 │   │   ├── ApiService.cs
 │   │   ├── AdminApiService.cs
 │   │   ├── AuthService.cs
@@ -88,6 +89,8 @@ sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB -i STOM.Database\Scripts\003-SeedD
 cd C:\Source\Repos\STOM\STOM.API
 dotnet run
 # → http://localhost:5022
+# → Swagger: http://localhost:5022/swagger/index.html
+# → Scalar: http://localhost:5022/scalar/v1
 ```
 
 **Terminal 2 - Blazor App (Port 5049)**:
@@ -96,6 +99,7 @@ dotnet run
 cd C:\Source\Repos\STOM\STOM.App
 dotnet run
 # → http://localhost:5049
+# → Automatically resolves API URLs based on current host
 ```
 
 ### Step 4: Access the Application
@@ -106,6 +110,18 @@ dotnet run
    - **Scorer**: Enter scores (offline-capable)
    - **Admin**: View dashboards and standings
    - **SuperAdmin**: Access admin console and audit logs
+
+### Remote and LAN Access
+
+The app automatically detects and resolves the correct API URL:
+
+- **Localhost access**: Uses `http://localhost:5022` for API
+- **LAN access** (10.x, 192.168.x, 172.16-31.x): Uses current host IP with port 5022
+- **Remote access**: Uses current hostname/IP with port 5022
+- **No code changes required** — the browser's actual URL is used to determine how to reach the API
+
+**Example**: If you access the app from `http://192.168.1.100:5049`, it automatically uses `http://192.168.1.100:5022` for the API.
+
 
 ## API Endpoints
 

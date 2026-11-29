@@ -7,10 +7,14 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
+// Register configuration service (before HttpClient)
+builder.Services.AddScoped<ApiConfiguration>();
+
+// HttpClient factory uses ApiConfiguration for the base address
 builder.Services.AddScoped(sp =>
 {
-    var apiBaseAddress = $"http://{new Uri(builder.HostEnvironment.BaseAddress).Host}:5022/api/";
-    return new HttpClient { BaseAddress = new Uri(apiBaseAddress) };
+    var apiConfig = sp.GetRequiredService<ApiConfiguration>();
+    return new HttpClient { BaseAddress = new Uri(apiConfig.ApiBaseUrl) };
 });
 
 // Register all services - DO NOT initialize IndexedDB/Offline yet

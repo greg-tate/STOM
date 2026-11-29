@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Scalar.AspNetCore;
 using STOM.API.Data;
 using STOM.API.Services;
@@ -91,10 +92,11 @@ builder.Services.AddHttpContextAccessor();
 var app = builder.Build();
 
 // Apply pending migrations and initialize database on startup
+ILogger<Program>? initLogger = null;
 try
 {
-    var logger = app.Services.GetRequiredService<ILogger<Program>>();
-    logger.LogInformation("Application starting...");
+    initLogger = app.Services.GetRequiredService<ILogger<Program>>();
+    initLogger.LogInformation("Application starting...");
     
     using (var scope = app.Services.CreateScope())
     {
@@ -106,12 +108,12 @@ try
 }
 catch (Exception ex)
 {
-    var logger = app.Services.GetRequiredService<ILogger<Program>>();
+    initLogger ??= app.Services.GetRequiredService<ILogger<Program>>();
     
     var failurePolicy = app.Configuration.GetValue<string>("Startup:DatabaseFailurePolicy") 
         ?? (app.Environment.IsDevelopment() ? "throw" : "warn");
 
-    logger.LogError(ex, 
+    initLogger.LogError(ex, 
         "Database initialization failed. Policy: {FailurePolicy}. " +
         (failurePolicy == "throw" ? "Application will not start." : "Application will start with limited functionality."),
         failurePolicy);
@@ -126,11 +128,34 @@ catch (Exception ex)
 app.UseCors("AllowBlazor");
 app.UseAuthentication();
 
+// Server info endpoint - returns actual server URL for client configuration
+app.MapGet("/api/config/server-info", (HttpContext context) =>
+{
+    var scheme = context.Request.Scheme;
+    var host = context.Request.Host.Host;
+    var port = context.Request.Host.Port ?? (scheme == "https" ? 443 : 80);
+    
+    return Results.Ok(new
+    {
+        baseUrl = $"{scheme}://{host}:{port}",
+        apiBaseUrl = $"{scheme}://{host}:{port}/api/",
+        swaggerUrl = $"{scheme}://{host}:{port}/swagger/index.html",
+        scalarUrl = $"{scheme}://{host}:{port}/scalar/v1"
+    });
+})
+.WithName("ServerInfo")
+.WithOpenApi()
+.WithSummary("Get server configuration URLs")
+.WithDescription("Returns the actual server URLs for Swagger, Scalar, and API base. Useful for clients to dynamically discover API endpoints.")
+.Produces<object>(StatusCodes.Status200OK);
+
 // Health and readiness endpoints
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }))
     .WithName("Liveness")
     .WithOpenApi()
-    .ExcludeFromDescription();
+    .WithSummary("Check if API is alive")
+    .WithDescription("Always returns 200 OK if the API is running. Used for orchestration liveness checks.")
+    .Produces<object>(StatusCodes.Status200OK);
 
 app.MapGet("/health/ready", async (StomDbContext db, ILogger<Program> logger) =>
 {
@@ -159,7 +184,10 @@ app.MapGet("/health/ready", async (StomDbContext db, ILogger<Program> logger) =>
 })
 .WithName("Readiness")
 .WithOpenApi()
-.ExcludeFromDescription();
+.WithSummary("Check if API is ready to accept requests")
+.WithDescription("Returns 200 OK when the database is connected and migrations are applied. Returns 503 Service Unavailable if the database is not ready. Used for orchestration readiness checks.")
+.Produces<object>(StatusCodes.Status200OK)
+.Produces(StatusCodes.Status503ServiceUnavailable);
 
 if (app.Environment.IsDevelopment())
 {
@@ -179,5 +207,25 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
+
+// Log server startup information with accessible URLs
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var startupLogger = app.Services.GetRequiredService<ILogger<Program>>();
+    startupLogger.LogInformation("========== API Server Started ==========");
+    startupLogger.LogInformation("API is now accepting requests.");
+    if (app.Environment.IsDevelopment())
+    {
+        startupLogger.LogInformation("Development Environment Detected");
+        startupLogger.LogInformation("Swagger UI: http://localhost:5022/swagger/index.html");
+        startupLogger.LogInformation("Scalar API Docs: http://localhost:5022/scalar/v1");
+    }
+    else
+    {
+        startupLogger.LogInformation("Production Environment Detected");
+        startupLogger.LogInformation("API health: Use /health/live and /health/ready endpoints");
+    }
+    startupLogger.LogInformation("=========================================");
+});
 
 app.Run();

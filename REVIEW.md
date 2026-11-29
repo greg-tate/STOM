@@ -112,7 +112,7 @@ This review is based on a read-only review of the current solution. It does not 
 - Readiness does not report healthy when the database is unavailable.
 - The API does not perform migrations repeatedly on every request or application instance.
 
-## 5. LAN, remote, and HTTPS URLs are inconsistent
+## 5. ✅ LAN, remote, and HTTPS URLs are inconsistent
 
 ### Issues with URL configuration
 

@@ -2,6 +2,7 @@
 @inject AppInitializationService AppInitializationService
 @inject OfflineCapabilityService OfflineCapabilityService
 @inject SyncService SyncService
+@inject ApiConfiguration ApiConfiguration
 @implements IDisposable
 
 <div class="page">
@@ -13,8 +14,8 @@
         <div class="top-row px-4">
             <div class="d-flex justify-content-between align-items-center w-100">
                 <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-                <a href="http://localhost:5022/swagger/index.html" target="_blank">Swagger UI</a>
-                <a href="http://localhost:5022/openapi/v1.json" target="_blank">Scalar API</a>
+                <a href="@ApiConfiguration.SwaggerUrl" target="_blank">Swagger UI</a>
+                <a href="@ApiConfiguration.ScalarUrl" target="_blank">Scalar API</a>
                 <div class="sync-indicator">
                     <span class="@StatusClass" title="@StatusTitle">
                         @if (OfflineCapabilityService.IsOffline)
