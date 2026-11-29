@@ -1,4 +1,5 @@
 using STOM.App.Models;
+using System.Net;
 
 namespace STOM.App.Services;
 
@@ -30,7 +31,7 @@ public class ApiService
     {
         try
         {
-            var games = await _httpClient.GetFromJsonAsync<List<Game>>("games") ?? new();
+            var games = await _httpClient.GetFromJsonWithCredentialsAsync<List<Game>>("games") ?? new();
             await _cacheService.CacheGamesAsync(games);
             return games;
         }
@@ -62,7 +63,7 @@ public class ApiService
     {
         try
         {
-            var result = await _httpClient.GetFromJsonAsync<Game>($"games/{gameId}");
+            var result = await _httpClient.GetFromJsonWithCredentialsAsync<Game>($"games/{gameId}");
             if (result != null)
             {
                 await _cacheService.CacheGameAsync(result);
@@ -99,7 +100,13 @@ public class ApiService
         try
         {
             var request = new AddScoreRequest { Value = value };
-            var response = await _httpClient.PostAsJsonAsync($"games/{gameId}/scores", request);
+            using var response = await _httpClient.PostAsJsonWithCredentialsAsync($"games/{gameId}/scores", request);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                _logger.LogWarning("Unauthorized score submission attempt for game {GameId}", gameId);
+                return null;
+            }
+            response.EnsureSuccessStatusCode();
             var result = await response.Content.ReadFromJsonAsync<Score>();
             _logger.LogInformation("Successfully added score for game {GameId}", gameId);
             return result;
@@ -162,7 +169,7 @@ public class ApiService
             try
             {
                 var request = new AddScoreRequest { Value = pending.Value };
-                var response = await _httpClient.PostAsJsonAsync($"games/{pending.GameId}/scores", request);
+                using var response = await _httpClient.PostAsJsonWithCredentialsAsync($"games/{pending.GameId}/scores", request);
 
                 if (response.IsSuccessStatusCode)
                 {

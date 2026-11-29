@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using STOM.API.Data;
 using STOM.API.Services;
 
@@ -80,6 +81,7 @@ public class HealthController : ControllerBase
     /// Detailed database diagnostics including migration information.
     /// </summary>
     [HttpGet("database")]
+    [Authorize(Policy = "SuperAdminPolicy")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<DatabaseDiagnostics>> GetDatabaseDiagnostics()
     {

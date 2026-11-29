@@ -9,18 +9,19 @@ public class AdminApiService
     public AdminApiService(HttpClient httpClient)
     {
         _httpClient = httpClient;
-        _httpClient.BaseAddress = new Uri("http://localhost:5022/api/admin/");
     }
 
     public async Task<Tournament?> CreateCompetitionAsync(CompetitionRequest req)
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync("competitions/create", req);
+            using var response = await _httpClient.PostAsJsonWithCredentialsAsync("admin/competitions/create", req);
+            response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<Tournament>();
         }
-        catch
+        catch (Exception ex)
         {
+            Console.WriteLine($"[ERROR] CreateCompetitionAsync failed: {ex.Message}");
             return null;
         }
     }
@@ -29,9 +30,9 @@ public class AdminApiService
     {
         try
         {
-            var query = since.HasValue ? $"audit-logs?since={since.Value:O}" : "audit-logs";
+            var query = since.HasValue ? $"admin/audit-logs?since={since.Value:O}" : "admin/audit-logs";
             Console.WriteLine($"[DEBUG] Fetching audit logs from: {query}");
-            var result = await _httpClient.GetFromJsonAsync<List<AuditLog>>(query) ?? new();
+            var result = await _httpClient.GetFromJsonWithCredentialsAsync<List<AuditLog>>(query) ?? new();
             Console.WriteLine($"[DEBUG] Got {result.Count} audit logs");
             return result;
         }

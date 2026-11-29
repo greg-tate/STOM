@@ -1,0 +1,274 @@
+# STOM Project Review
+
+This review is based on a read-only review of the current solution. It does not require the project to build, run, or pass tests before the documented changes are considered.
+
+## 1. ✅ API authorization is only simulated in the client
+
+### Issues with API authorization
+
+- `AdminController` and `GamesController` contain no `[Authorize]` attributes.
+- The API does not configure authentication or authorization services.
+- `AuthService` is an in-memory demo role selector. It is not an authentication system.
+- `User.Identity?.Name` will not identify a real user.
+- API endpoints can be called directly, including score mutations and administrative operations.
+
+### Proposed changes
+
+- Choose and implement a real authentication mechanism, such as ASP.NET Core identity cookies, JWT bearer authentication, or an external identity provider.
+- Register authentication and authorization in `STOM.API/Program.cs`.
+- Add `[Authorize]` to protected controllers or controller actions.
+- Add role policies for Scorer, Admin, and SuperAdmin.
+- Replace demo role selection with login state that is issued and validated by the API.
+- Protect the `/api/admin/*` endpoints with SuperAdmin or the intended role policy.
+- Require authentication for score submission.
+- Use the authenticated principal as the performed-by identity in audit records.
+- Remove or clearly limit demo authentication behind a development-only configuration.
+
+### API authorization acceptance criteria
+
+- Anonymous requests to protected endpoints receive `401 Unauthorized`.
+- Authenticated requests without the required role receive `403 Forbidden`.
+- Client-side role checks cannot be bypassed by calling the API directly.
+
+## 2. Offline support is disabled or never initialized
+
+### Issues with offline support
+
+- The app does not initialize offline, IndexedDB, or synchronization services.
+- The offline service worker registration is commented out.
+- `GameScore.razor` expects offline state, but that state is never initialized.
+- `OfflineCapabilityService`, `OfflineStorageService`, `CacheService`, and `SyncService` can remain unused or uninitialized.
+- README and UI descriptions imply offline support that is not active.
+
+### Proposed changes for offline support
+
+- Decide whether offline support is required for the initial release.
+- If it is required:
+  - Initialize `OfflineCapabilityService` and `SyncService` once during application startup or in the relevant layout/component lifecycle.
+  - Initialize IndexedDB before offline or cache operations are used.
+  - Review the browser service worker separately from Blazor bootstrapping and register it only after the Blazor startup race is understood.
+  - Test network-loss detection, cache expiry, queue persistence, synchronization, and duplicate submission.
+  - Remove or update the pending-score implementation if it is not production-ready.
+- If it is not required:
+  - Remove or clearly disable incomplete offline services.
+  - Update the README and UI so they do not claim that offline support exists.
+
+### Offline support acceptance criteria
+
+- Network status changes are reflected reliably.
+- Pending scores survive page refresh and browser restart.
+- Reconnection synchronizes each pending score once.
+- Cached data is only returned when the cache is valid and explicitly selected.
+- The service worker does not interrupt Blazor startup or continuously reload the app.
+
+## 3. Test data is seeded in every environment
+
+### Issues with test data seeding
+
+- `SeedTestDataAsync` runs whenever no games exist.
+- It creates test players, competitions, tournaments, games, and scores.
+- The seeding logic is not clearly gated to development-only configuration.
+- Production databases can receive synthetic tournament data.
+
+### Proposed changes for test data seeding
+
+- Add an explicit configuration flag such as `DatabaseSettings:SeedTestData`.
+- Default test-data seeding to `false`.
+- Enable seeding only for development or an explicitly approved test environment.
+- Move seeding behind a deterministic EF migration, seed method, or development-only hosted setup.
+- Use `Upsert`/idempotent operations or explicit existence checks.
+- Add a separate test fixture or seed profile rather than seeding on normal startup.
+
+### Test data seeding acceptance criteria
+
+- Production startup never creates demo users or demo tournament data.
+- Development seeding is deterministic and repeatable.
+- Seeding can be explicitly enabled or disabled through configuration.
+
+## 4. Database startup failures can block or crash startup inconsistently
+
+### Issues with database startup
+
+- API startup awaits migration and initialization before listening.
+- Failures are rethrown in both `Program.cs` and development database initialization paths.
+- Comments and exception handling are inconsistent about whether startup should continue.
+- Database availability, migrations, seeding, and auditing are coupled together.
+
+### Proposed changes for database startup
+
+- Separate database migration, seeding, health verification, and audit logging.
+- Decide and document a startup policy:
+  - Development: optionally stop or warn clearly when the database is unavailable.
+  - Production: fail fast or start with an explicit unhealthy health status.
+- Configure startup migration execution through a dedicated deployment step or hosted startup service.
+- Do not log audit data during database initialization if the audit table itself may not exist.
+- Make startup exceptions specific and actionable.
+- Include a health/readiness endpoint that distinguishes liveness from database readiness.
+
+### Database startup acceptance criteria
+
+- Startup behavior is the same for migration, seeding, and database failures.
+- Logs identify the exact failed phase.
+- Readiness does not report healthy when the database is unavailable.
+- The API does not perform migrations repeatedly on every request or application instance.
+
+## 5. LAN, remote, and HTTPS URLs are inconsistent
+
+### Issues with URL configuration
+
+- `AdminApiService` uses a hardcoded `http://localhost:5022`.
+- Layout links use hardcoded localhost Swagger and Scalar URLs.
+- The general API base URL derives HTTP and port 5022 from the browser host.
+- Launch profiles mix `0.0.0.0` binding with browser-facing localhost URLs.
+- Documentation lists app port 5173, while launch settings use port 5049.
+
+### Proposed changes for URL configuration
+
+- Configure the API base URL with application configuration or environment-specific settings.
+- Use one resolved API URL throughout the app rather than separate hardcoded values.
+- Use `NavigationManager.BaseUri` or a centralized options/service class for browser-facing URLs.
+- Include the API URL in app configuration and validate it at startup.
+- Use HTTPS consistently when deployed.
+- Update launch profiles to use the final documented app and API ports.
+- Update Swagger/Scalar links and environment-specific behavior.
+
+### URL configuration acceptance criteria
+
+- The app works without code changes from localhost and from the LAN.
+- No Razor or C# client code contains a hardcoded API host unless it is explicitly development-only.
+- Swagger and Scalar links target the active API origin.
+- Documentation matches launch settings and actual runtime output.
+
+## 6. EF migration schema and standalone SQL scripts are out of sync
+
+### Issues with schema synchronization
+
+- EF migrations include `Competitions` and foreign keys from `Games` to `Competitions` and `Tournaments`.
+- The standalone SQL scripts create Games, Scores, Tournaments, and Players but omit Competitions.
+- The standalone Tournaments table includes `CreatedAt`, but the EF Tournaments model and migration do not.
+- The standalone database setup is a separate authority from EF migrations.
+
+### Proposed changes for schema synchronization
+
+- Select EF Core migrations or SQL scripts as the canonical schema mechanism.
+- Prefer EF migrations for the API and add a single schema-maintenance process.
+- If standalone scripts remain supported:
+  - Add complete Competition tables and foreign keys.
+  - Align all column names, defaults, lengths, and indexes.
+  - Add script ordering and repeat-run/upgrade behavior.
+  - Document which setup path is authoritative.
+- Remove duplicate setup instructions or mark deprecated setup paths clearly.
+- Add a schema verification step before application startup.
+
+### Schema synchronization acceptance criteria
+
+- EF migrations and standalone setup produce the same schema.
+- Fresh setup and migration upgrade paths can both be used reliably.
+- Documentation identifies one setup path as recommended.
+
+## 7. Placeholder administration features are exposed as working functionality
+
+### Issues with incomplete features
+
+- Bracket generation returns a fake `Tournament` and does not update or generate database records.
+- Bulk player import does not parse any file or save players.
+- Both endpoints audit a successful-looking operation despite incomplete behavior.
+
+### Proposed changes for placeholder administration
+
+- Implement bracket generation around actual tournament, game, and player data.
+- Define bracket rules, seeding, byes, tie behavior, and persistence before implementation.
+- Implement CSV/player import parsing with required columns and row-level error reporting.
+- Validate file type and maximum size.
+- Save imported players in a transaction.
+- Return partial-success details accurately.
+- Audit the actual records and counts affected.
+- Disable or remove endpoints that cannot provide real behavior until implementation is complete.
+
+### Placeholder administration acceptance criteria
+
+- Bracket generation creates the expected persisted game structure.
+- Player import adds valid rows and reports invalid rows without claiming success for every row.
+- Failed operations do not create misleading audit records.
+
+## 8. Server-side input validation is missing
+
+### Issues with input validation
+
+- Scores have no range or score type constraints.
+- Competition names and dates are not validated.
+- The player import endpoint does not enforce file type or size.
+- Request models do not use required fields or validation annotations.
+- Error responses and status codes are inconsistent.
+
+### Proposed changes for input validation
+
+- Add API validation annotations or FluentValidation.
+- Reject missing or empty competition names.
+- Validate tournament/competition dates against the application rules.
+- Add a valid score range or domain rule.
+- Return `400 BadRequest` with structured validation errors.
+- Limit upload size and allow only the intended file format.
+- Validate uploaded file content rather than relying on the filename or media type alone.
+- Configure model validation response shapes consistently.
+
+### Input validation acceptance criteria
+
+- Invalid requests are rejected before database or file operations occur.
+- Validation errors identify the field and rule that failed.
+- Large or unexpected uploads do not exhaust application resources.
+
+## 9. Audit, health, and diagnostics endpoints expose sensitive information
+
+### Issues with sensitive information exposure
+
+- Audit log endpoints are reachable without authentication.
+- Audit retrieval logs exceptions and can expose exception messages and stack traces.
+- Health diagnostics return migration names and database details.
+- Error responses expose server implementation details.
+
+### Proposed changes for diagnostics exposure
+
+- Protect audit and diagnostics endpoints with the appropriate authenticated role.
+- Return concise public error messages; send stack traces and full exception details only to logs.
+- Split liveness and database readiness endpoints.
+- Limit audit log data and support pagination, ordering, and bounded date ranges.
+- Avoid exposing connection strings, migration names, table details, or internal paths to unauthenticated users.
+- Review whether audit IP addresses or user data require retention controls.
+- Consider audit-log immutability and append-only behavior.
+
+### Diagnostics exposure acceptance criteria
+
+- Only authorized roles can read audit logs or database diagnostics.
+- Public health responses reveal status only.
+- Internal diagnostics remain visible to authorized operators or logs.
+- Unexpected failures do not return stack traces or exception details.
+
+## 10. Documentation and implementation do not match
+
+### Issues
+
+- README and setup guides claim port 5173, but launch settings use 5049.
+- Documentation claims JWT/OAuth, PWA support, role enforcement, and offline scoring that are not implemented.
+- Setup instructions include database scripts that may differ from EF migrations.
+- Development phase status can misrepresent completed and incomplete features.
+
+### Proposed documentation changes
+
+- Update README, setup guides, quick reference, and API documentation together.
+- Use actual launch profile values for app and API ports.
+- Clearly distinguish:
+  - Implemented features.
+  - Development/demo behavior.
+  - Planned features.
+- Remove claims about JWT/OAuth and enforced authorization until they exist.
+- Mark standalone SQL setup and EF migration setup as alternative or select one as canonical.
+- Document the database, authentication, offline, and deployment configuration.
+- Add a short architecture section that describes trust boundaries and data flow.
+
+### Documentation acceptance criteria
+
+- A clean setup following the documentation starts the app at the documented ports.
+- The feature list matches the executable behavior.
+- Security claims are supported by server-side enforcement.
+- Setup instructions select one repeatable database setup method.

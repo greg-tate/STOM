@@ -1,5 +1,6 @@
 using STOM.API.Data;
 using STOM.API.Models;
+using System.Security.Claims;
 
 namespace STOM.API.Services;
 
@@ -16,6 +17,10 @@ public class AuditService
 
     public async Task LogAsync(string action, int? entityId, string performedBy, string details = "")
     {
+        var authenticatedUser = _httpContextAccessor.HttpContext?.User.Identity?.Name;
+        if (!string.IsNullOrWhiteSpace(authenticatedUser))
+            performedBy = authenticatedUser;
+
         var auditLog = new AuditLog
         {
             Action = action,

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using STOM.API.Data;
@@ -8,6 +9,7 @@ namespace STOM.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = "ScorerPolicy")]
 public class GamesController : ControllerBase
 {
     private readonly StomDbContext _context;

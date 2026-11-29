@@ -9,6 +9,7 @@ namespace STOM.API.Controllers;
 
 [ApiController]
 [Route("api/admin")]
+[Authorize(Policy = "SuperAdminPolicy")]
 public class AdminController : ControllerBase
 {
     private readonly StomDbContext _context;

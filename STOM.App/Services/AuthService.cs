@@ -1,11 +1,19 @@
 using STOM.App.Models;
+using System.Net.Http.Json;
 
 namespace STOM.App.Services;
 
 public class AuthService
 {
-    private string _currentRole = "Scorer";
-    private string _currentUser = "Demo User";
+    private readonly HttpClient _httpClient;
+    private string _currentRole = "Anonymous";
+    private string _currentUser = "Guest";
+    private bool _isAuthenticated;
+
+    public AuthService(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
 
     public string CurrentRole 
     { 
@@ -29,20 +37,55 @@ public class AuthService
 
     public event EventHandler<string>? OnRoleChanged;
 
-    public Task LoginAsync(string username, string role)
+    public bool IsAuthenticated => _isAuthenticated;
+
+    public async Task<bool> LoginAsync(string username, string password)
     {
-        CurrentUser = username;
-        CurrentRole = role;
-        Console.WriteLine($"[DEBUG] AuthService: Login - User: {username}, Role: {role}");
-        return Task.CompletedTask;
+        using var response = await _httpClient.PostAsJsonWithCredentialsAsync(
+            "auth/login",
+            new LoginRequest { Username = username, Password = password });
+
+        if (!response.IsSuccessStatusCode)
+            return false;
+
+        var user = await response.Content.ReadFromJsonAsync<AuthUser>();
+        if (user == null)
+            return false;
+
+        _isAuthenticated = true;
+        CurrentUser = user.Username;
+        CurrentRole = user.Role;
+        return true;
     }
 
-    public Task LogoutAsync()
+    public async Task LogoutAsync()
     {
-        CurrentUser = "Demo User";
-        CurrentRole = "Scorer";
-        Console.WriteLine($"[DEBUG] AuthService: Logout - Reset to Scorer");
-        return Task.CompletedTask;
+        using var response = await _httpClient.PostWithCredentialsAsync("auth/logout");
+        _isAuthenticated = false;
+        CurrentUser = "Guest";
+        CurrentRole = "Anonymous";
+    }
+
+    public async Task<bool> RestoreSessionAsync()
+    {
+        try
+        {
+            var user = await _httpClient.GetFromJsonWithCredentialsAsync<AuthUser>("auth/me");
+            if (user == null)
+                return false;
+
+            _isAuthenticated = true;
+            CurrentUser = user.Username;
+            CurrentRole = user.Role;
+            return true;
+        }
+        catch (HttpRequestException)
+        {
+            _isAuthenticated = false;
+            CurrentUser = "Guest";
+            CurrentRole = "Anonymous";
+            return false;
+        }
     }
 
     public bool IsInRole(string role) => CurrentRole == role;
