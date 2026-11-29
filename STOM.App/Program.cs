@@ -22,11 +22,10 @@ builder.Services.AddScoped<CacheService>();
 builder.Services.AddScoped<OfflineStorageService>();
 builder.Services.AddScoped<OfflineCapabilityService>();
 builder.Services.AddScoped<SyncService>();
+builder.Services.AddScoped<AppInitializationService>();
 
 var host = builder.Build();
 
-// Don't initialize offline services - let app load first
-// Initialize later if needed
 await host.RunAsync();
 
 

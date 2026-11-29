@@ -35,7 +35,7 @@ public class ApiService
             await _cacheService.CacheGamesAsync(games);
             return games;
         }
-        catch (HttpRequestException ex) when (ex.InnerException?.Message.Contains("Failed to fetch") == true)
+        catch (HttpRequestException ex) when (IsNetworkFailure(ex))
         {
             _logger.LogInformation("Offline: returning cached games");
             var cached = await _cacheService.GetCachedGamesAsync();
@@ -71,7 +71,7 @@ public class ApiService
             _logger.LogInformation("Successfully fetched game {GameId}", gameId);
             return result;
         }
-        catch (HttpRequestException ex) when (ex.InnerException?.Message.Contains("Failed to fetch") == true)
+        catch (HttpRequestException ex) when (IsNetworkFailure(ex))
         {
             _logger.LogInformation("Offline: returning cached game {GameId}", gameId);
             var cached = await _cacheService.GetCachedGameAsync(gameId);
@@ -111,7 +111,7 @@ public class ApiService
             _logger.LogInformation("Successfully added score for game {GameId}", gameId);
             return result;
         }
-        catch (HttpRequestException ex) when (ex.InnerException?.Message.Contains("Failed to fetch") == true)
+        catch (HttpRequestException ex) when (IsNetworkFailure(ex))
         {
             _logger.LogError(ex, "Network error adding score for game {GameId} - treating as offline", gameId);
             Console.WriteLine($"[DEBUG] Network error detected - queuing score offline");
@@ -174,6 +174,7 @@ public class ApiService
                 if (response.IsSuccessStatusCode)
                 {
                     await _offlineStorageService.MarkSyncedAsync(pending.Id);
+                    await _offlineStorageService.RemoveSyncedAsync(pending.Id);
                     synced++;
                 }
             }
@@ -202,5 +203,11 @@ public class ApiService
     public int GetPendingScoreCount()
     {
         return _offlineStorageService.GetPendingCount();
+    }
+
+    private static bool IsNetworkFailure(HttpRequestException ex)
+    {
+        return ex.StatusCode == null
+            || ex.InnerException?.Message.Contains("Failed to fetch", StringComparison.OrdinalIgnoreCase) == true;
     }
 }

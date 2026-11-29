@@ -8,6 +8,7 @@ public class SyncService
     private readonly OfflineStorageService _offlineStorageService;
     private readonly OfflineCapabilityService _offlineCapabilityService;
     private readonly ILogger<SyncService> _logger;
+    private bool _isInitialized;
 
     public event EventHandler<string>? SyncStatusChanged;
 
@@ -27,26 +28,41 @@ public class SyncService
 
     public async Task InitializeAsync()
     {
+        if (_isInitialized)
+            return;
+
         await _offlineStorageService.InitializeAsync();
-        _offlineCapabilityService.OnlineStatusChanged += async (s, isOnline) =>
-        {
-            if (isOnline)
-            {
-                _logger.LogInformation("Network connection restored");
-                SyncStatusChanged?.Invoke(this, "Connection restored, syncing...");
-                await TrySyncAsync();
-            }
-            else
-            {
-                _logger.LogInformation("Network connection lost");
-                SyncStatusChanged?.Invoke(this, "Offline mode");
-            }
-        };
+        _offlineCapabilityService.OnlineStatusChanged += OnOnlineStatusChanged;
+        _isInitialized = true;
 
         var pendingCount = GetPendingCount();
         if (pendingCount > 0)
         {
             _logger.LogInformation("Found {Count} pending scores from previous session", pendingCount);
+            if (_offlineCapabilityService.IsOnline)
+            {
+                await TrySyncAsync();
+            }
+        }
+    }
+
+    private void OnOnlineStatusChanged(object? sender, bool isOnline)
+    {
+        _ = HandleOnlineStatusChangedAsync(isOnline);
+    }
+
+    private async Task HandleOnlineStatusChangedAsync(bool isOnline)
+    {
+        if (isOnline)
+        {
+            _logger.LogInformation("Network connection restored");
+            SyncStatusChanged?.Invoke(this, "Connection restored, syncing...");
+            await TrySyncAsync();
+        }
+        else
+        {
+            _logger.LogInformation("Network connection lost");
+            SyncStatusChanged?.Invoke(this, "Offline mode");
         }
     }
 

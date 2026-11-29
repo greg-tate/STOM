@@ -50,7 +50,7 @@ STOM/
 - **3 projects** instead of 4 (simpler management)
 - **Single PWA** for all roles (Scorer, Admin, SuperAdmin)
 - **Code reuse** across all layers
-- **Offline support** for mobile scorers (IndexedDB + Service Workers)
+- **Offline scoring support** for mobile scorers (IndexedDB queue + API sync)
 - **Audit trail** for all admin operations
 - **Enterprise pattern** (REST API + role-based auth)
 
@@ -90,17 +90,17 @@ dotnet run
 # → http://localhost:5022
 ```
 
-**Terminal 2 - Blazor App (Port 5173)**:
+**Terminal 2 - Blazor App (Port 5049)**:
 
 ```powershell
 cd C:\Source\Repos\STOM\STOM.App
 dotnet run
-# → http://localhost:5173
+# → http://localhost:5049
 ```
 
 ### Step 4: Access the Application
 
-1. Open browser → <http://localhost:5173>
+1. Open browser → <http://localhost:5049>
 2. Choose role (Scorer, Admin, or SuperAdmin)
 3. Navigate to corresponding UI:
    - **Scorer**: Enter scores (offline-capable)
@@ -131,7 +131,7 @@ GET    /api/admin/audit-logs?since={date}          - Get logs since date
 ## Key Features
 
 ✅ **Role-Based UI**: Single app, different interfaces based on login role  
-✅ **Offline Scoring**: IndexedDB + Service Workers for mobile scorers  
+✅ **Offline Scoring**: IndexedDB-backed pending queue with reconnect sync  
 ✅ **Admin Auditing**: Every admin operation logged with timestamp, user, IP  
 ✅ **PWA Installable**: Install to home screen from Chrome/Firefox  
 ✅ **Shared Models**: Common C# classes across API and app (no DTOs needed)  
@@ -165,6 +165,12 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("http://
 | Phase 3 | Admin UI & dashboards           | ⏳ Next     |
 | Phase 4 | SuperAdmin console & audit logs | ⏳ Next     |
 | Phase 5 | Testing & deployment            | ⏳ Next     |
+
+## Offline behavior
+
+- Offline services initialize once during app startup.
+- Pending scores are stored in IndexedDB and synced when connectivity returns.
+- Service worker registration is disabled in Development and enabled in Production only.
 
 ## Security Model
 
@@ -212,8 +218,8 @@ All admin operations logged to AuditLogs table with:
 - [ ] Scorer: Enter scores offline, sync when online
 - [ ] Admin: View dashboards and game standings
 - [ ] SuperAdmin: Create competitions and view audit logs
-- [ ] PWA: Install to home screen
-- [ ] Offline: Verify IndexedDB caching
+- [ ] PWA (Production): Install to home screen
+- [ ] Offline: Verify pending queue survives refresh and syncs on reconnect
 - [ ] Security: Verify admin endpoints require SuperAdmin role
 - [ ] Audit: Verify all admin operations logged
 
@@ -242,7 +248,7 @@ sqlcmd -S "(localdb)\mssqllocaldb" -i STOM.Database\Scripts\001-CreateDatabase.s
 ```powershell
 # Clear browser cache
 # Ctrl+Shift+Delete → Clear all cache
-# Then refresh http://localhost:5173
+# Then refresh http://localhost:5049
 ```
 
 ## Next Steps
@@ -251,7 +257,7 @@ sqlcmd -S "(localdb)\mssqllocaldb" -i STOM.Database\Scripts\001-CreateDatabase.s
 2. Execute database setup scripts in STOM.Database/Scripts/
 3. Start STOM.API in Terminal 1
 4. Start STOM.App in Terminal 2
-5. Open <http://localhost:5173> and begin testing
+5. Open <http://localhost:5049> and begin testing
 
 ## References
 

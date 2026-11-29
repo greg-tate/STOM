@@ -16,6 +16,7 @@ public class OfflineStorageService
     private const string StoreName = "pending_scores";
     private List<PendingScore> _pendingScores = new();
     private readonly IndexedDbService _indexedDb;
+    private bool _isInitialized;
 
     public OfflineStorageService(IndexedDbService indexedDb)
     {
@@ -24,7 +25,11 @@ public class OfflineStorageService
 
     public async Task InitializeAsync()
     {
+        if (_isInitialized)
+            return;
+
         await LoadPendingScoresAsync();
+        _isInitialized = true;
     }
 
     private async Task LoadPendingScoresAsync()
@@ -42,6 +47,15 @@ public class OfflineStorageService
 
     public async Task AddPendingScoreAsync(int gameId, int value)
     {
+        var duplicate = _pendingScores.FirstOrDefault(s =>
+            !s.Synced
+            && s.GameId == gameId
+            && s.Value == value
+            && (DateTime.UtcNow - s.CreatedAt) < TimeSpan.FromSeconds(2));
+
+        if (duplicate != null)
+            return;
+
         var score = new PendingScore { GameId = gameId, Value = value };
         _pendingScores.Add(score);
         

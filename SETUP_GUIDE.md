@@ -29,12 +29,12 @@ dotnet run
 ```powershell
 cd C:\Source\Repos\STOM\STOM.App
 dotnet run
-# → Listening on http://localhost:5173
+# → Listening on http://localhost:5049
 ```
 
 ### Step 4: Open Browser
 
-- Navigate to: **<http://localhost:5173>**
+- Navigate to: **<http://localhost:5049>**
 - Choose role: Scorer, Admin, or SuperAdmin
 
 ---
@@ -42,7 +42,7 @@ dotnet run
 ## 🏗️ Architecture
 
 ```text
-STOM.API (Port 5022)           STOM.App (Port 5173)
+STOM.API (Port 5022)           STOM.App (Port 5049)
 ├── Controllers/               ├── Pages/
 │   ├── GamesController        │   ├── Index.razor
 │   └── AdminController        │   ├── Scorer/
@@ -148,6 +148,14 @@ curl http://localhost:5022/api/health/status
 - SuperAdmin endpoints require authentication
 - Audit logs track all admin operations
 - Use connection string from appsettings.json (never hardcode)
+
+---
+
+## 📡 Offline Notes
+
+- Offline services initialize once during app startup.
+- Pending score submissions are stored in IndexedDB and retried on reconnect.
+- Service worker registration is disabled in Development and enabled only in Production.
 
 ---
 

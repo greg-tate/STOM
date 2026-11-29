@@ -1,8 +1,7 @@
 @page "/score/{GameId:int}"
 @inject ApiService apiService
-@inject SyncService syncService
-@inject AuthService authService
 @inject OfflineCapabilityService offlineCapabilityService
+@implements IDisposable
 
 <div class="container mt-4">
     <div class="row">
@@ -105,21 +104,8 @@
     protected override async Task OnInitializedAsync()
     {
         game = await apiService.GetGameAsync(GameId);
-
-        apiService.SyncStatusChanged += (s, msg) =>
-        {
-            SyncStatus = msg;
-            StateHasChanged();
-        };
-
-        offlineCapabilityService.OnlineStatusChanged += async (s, isOnline) =>
-        {
-            if (isOnline)
-            {
-                game = await apiService.GetGameAsync(GameId);
-                StateHasChanged();
-            }
-        };
+        apiService.SyncStatusChanged += HandleSyncStatusChanged;
+        offlineCapabilityService.OnlineStatusChanged += HandleOnlineStatusChanged;
     }
 
     private async Task SubmitScore()
@@ -138,5 +124,29 @@
                 game = await apiService.GetGameAsync(GameId);
             }
         }
+    }
+
+    private void HandleSyncStatusChanged(object? sender, string msg)
+    {
+        SyncStatus = msg;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleOnlineStatusChanged(object? sender, bool isOnline)
+    {
+        if (!isOnline)
+            return;
+
+        _ = InvokeAsync(async () =>
+        {
+            game = await apiService.GetGameAsync(GameId);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        apiService.SyncStatusChanged -= HandleSyncStatusChanged;
+        offlineCapabilityService.OnlineStatusChanged -= HandleOnlineStatusChanged;
     }
 }

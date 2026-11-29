@@ -1,4 +1,5 @@
 ﻿@inject AuthService AuthService
+@inject AppInitializationService AppInitializationService
 @implements IDisposable
 
 <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
@@ -12,6 +13,7 @@
     protected override async Task OnInitializedAsync()
     {
         AuthService.OnRoleChanged += OnRoleChanged;
+        await AppInitializationService.InitializeAsync();
         await AuthService.RestoreSessionAsync();
     }
 

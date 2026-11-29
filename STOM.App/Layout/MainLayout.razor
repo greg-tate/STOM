@@ -1,7 +1,8 @@
 ﻿@inherits LayoutComponentBase
-@* @inject OfflineCapabilityService OfflineCapabilityService
-@inject SyncService SyncService *@
-@inject IJSRuntime JSRuntime
+@inject AppInitializationService AppInitializationService
+@inject OfflineCapabilityService OfflineCapabilityService
+@inject SyncService SyncService
+@implements IDisposable
 
 <div class="page">
     <div class="sidebar">
@@ -14,7 +15,7 @@
                 <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
                 <a href="http://localhost:5022/swagger/index.html" target="_blank">Swagger UI</a>
                 <a href="http://localhost:5022/openapi/v1.json" target="_blank">Scalar API</a>
-                @* <div class="sync-indicator">
+                <div class="sync-indicator">
                     <span class="@StatusClass" title="@StatusTitle">
                         @if (OfflineCapabilityService.IsOffline)
                         {
@@ -36,7 +37,7 @@
                     {
                         <small class="text-muted ms-2">@SyncStatus</small>
                     }
-                </div> *@
+                </div>
             </div>
         </div>
 
@@ -47,22 +48,60 @@
 </div>
 
 @code {
-    // Offline features temporarily disabled
-    // private int PendingCount = 0;
-    // private string SyncStatus = string.Empty;
-    // private string StatusClass = string.Empty;
-    // private string StatusTitle = string.Empty;
+    private int PendingCount;
+    private string SyncStatus = string.Empty;
+    private string StatusClass = "badge bg-success";
+    private string StatusTitle = "Online";
 
     protected override async Task OnInitializedAsync()
     {
-        // Offline initialization disabled for now
-        // await base.OnInitializedAsync();
+        await AppInitializationService.InitializeAsync();
+        OfflineCapabilityService.OnlineStatusChanged += HandleOnlineStatusChanged;
+        SyncService.SyncStatusChanged += HandleSyncStatusChanged;
+        UpdateStatus();
         await base.OnInitializedAsync();
     }
 
-    // Offline methods commented out
-    // private void UpdateStatus() { ... }
-    // private async Task SyncNow() { ... }
+    private void HandleOnlineStatusChanged(object? sender, bool isOnline)
+    {
+        UpdateStatus();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void HandleSyncStatusChanged(object? sender, string status)
+    {
+        SyncStatus = status;
+        UpdateStatus();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void UpdateStatus()
+    {
+        PendingCount = SyncService.GetPendingCount();
+        if (OfflineCapabilityService.IsOffline)
+        {
+            StatusClass = "badge bg-warning";
+            StatusTitle = "Offline";
+        }
+        else
+        {
+            StatusClass = "badge bg-success";
+            StatusTitle = "Online";
+        }
+    }
+
+    private async Task SyncNow()
+    {
+        SyncStatus = "Syncing...";
+        await SyncService.TrySyncAsync();
+        UpdateStatus();
+    }
+
+    public void Dispose()
+    {
+        OfflineCapabilityService.OnlineStatusChanged -= HandleOnlineStatusChanged;
+        SyncService.SyncStatusChanged -= HandleSyncStatusChanged;
+    }
 }
 
 <style>

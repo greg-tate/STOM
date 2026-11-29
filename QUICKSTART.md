@@ -55,13 +55,13 @@ dotnet run
 
 ```powershell
 Building...
-Now listening on: http://localhost:5173
+Now listening on: http://localhost:5049
 Application started. Press Ctrl+C to shut down.
 ```
 
 ### Step 5: Open in Browser
 
-- Open: **<http://localhost:5173>**
+- Open: **<http://localhost:5049>**
 - Choose a role: Scorer, Admin, or SuperAdmin
 - Click "Go to [Role]" to see role-specific UI
 
@@ -69,19 +69,19 @@ Application started. Press Ctrl+C to shut down.
 
 ### Scorer Role
 
-- **URL**: <http://localhost:5173/score/1>
+- **URL**: <http://localhost:5049/score/1>
 - **Features**: Enter scores for games
-- **Future**: Offline support (IndexedDB sync)
+- **Features**: Offline queue + reconnect sync
 
 ### Admin Role
 
-- **URL**: <http://localhost:5173/admin/dashboard>
+- **URL**: <http://localhost:5049/admin/dashboard>
 - **Features**: View game standings, score averages
 - **Future**: Approve scores, device monitoring
 
 ### SuperAdmin Role
 
-- **URL**: <http://localhost:5173/superadmin/console>
+- **URL**: <http://localhost:5049/superadmin/console>
 - **Features**: Create tournaments, view audit logs
 - **Future**: Player import, bracket generation
 
@@ -117,7 +117,7 @@ STOM/
 │   ├── Services/          (AuditService, etc.)
 │   └── Program.cs         (API configuration)
 │
-├── STOM.App/              ← Blazor WASM App (port 5173)
+├── STOM.App/              ← Blazor WASM App (port 5049)
 │   ├── Pages/             (Index, Scorer, Admin, SuperAdmin)
 │   ├── Services/          (ApiService, AuthService, etc.)
 │   └── Program.cs         (Blazor configuration)
@@ -185,8 +185,8 @@ netstat -ano | findstr :5022
    - Admin: View it on the dashboard
    - Scorer: Enter scores
 
-3. **Enable features**:
-   - Offline sync for Scorer role
+3. **Validate features**:
+   - Offline queue and reconnect sync for Scorer role
    - Bracket generation for tournaments
    - Player bulk import
 
@@ -225,7 +225,7 @@ cd C:\Source\Repos\STOM && dotnet build
 cd C:\Source\Repos\STOM && dotnet restore
 
 # Access the app
-# Browser: http://localhost:5173
+# Browser: http://localhost:5049
 # API: http://localhost:5022
 
 # View database

@@ -1,36 +1,8 @@
-// // SERVICE WORKER DISABLED FOR DEVELOPMENT
-// // The service worker was causing infinite loops and blocking Blazor bootstrap
-// // Re-enable in production after fixing offline caching strategy
+window.__stomOfflineListeners = window.__stomOfflineListeners || {};
+window.__stomOfflineNextListenerId = window.__stomOfflineNextListenerId || 1;
 
-// if ('serviceWorker' in navigator) {
-//     window.addEventListener('load', () => {
-//         // Use requestIdleCallback if available, otherwise defer with setTimeout
-//         if ('requestIdleCallback' in window) {
-//             requestIdleCallback(() => {
-//                 navigator.serviceWorker.register('/service-worker.js')
-//                     .then(reg => {
-//                         console.log('Service Worker registered successfully:', reg);
-//                     })
-//                     .catch(err => {
-//                         console.log('Service Worker registration failed:', err);
-//                     });
-//             });
-//         } else {
-//             setTimeout(() => {
-//                 navigator.serviceWorker.register('/service-worker.js')
-//                     .then(reg => {
-//                         console.log('Service Worker registered successfully:', reg);
-//                     })
-//                     .catch(err => {
-//                         console.log('Service Worker registration failed:', err);
-//                     });
-//             }, 0);
-//         }
-//     });
-// }
-
-// Setup online/offline status listener
 window.setupOnlineStatusListener = function (dotnetRef) {
+    const listenerId = `offline-listener-${window.__stomOfflineNextListenerId++}`;
     const updateStatus = () => {
         const isOnline = navigator.onLine;
         console.log('Network status changed:', isOnline ? 'Online' : 'Offline');
@@ -39,12 +11,67 @@ window.setupOnlineStatusListener = function (dotnetRef) {
 
     window.addEventListener('online', updateStatus);
     window.addEventListener('offline', updateStatus);
+    window.__stomOfflineListeners[listenerId] = updateStatus;
 
-    // Initial status
     updateStatus();
+    return listenerId;
 };
 
-// Persist to localStorage
+window.removeOnlineStatusListener = function (listenerId) {
+    const handler = window.__stomOfflineListeners[listenerId];
+    if (!handler) {
+        return;
+    }
+
+    window.removeEventListener('online', handler);
+    window.removeEventListener('offline', handler);
+    delete window.__stomOfflineListeners[listenerId];
+};
+
+window.registerServiceWorkerIfEnabled = async function (isDevelopment, enableInDevelopment) {
+    if (!('serviceWorker' in navigator)) {
+        return false;
+    }
+
+    const queryFlag = new URLSearchParams(window.location.search).get('swdev') === '1';
+    const localFlag = window.localStorage.getItem('stom-enable-sw-dev') === 'true';
+    const shouldEnableInDevelopment = Boolean(enableInDevelopment || queryFlag || localFlag);
+
+    if (isDevelopment && !shouldEnableInDevelopment) {
+        try {
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            for (const registration of registrations) {
+                await registration.unregister();
+            }
+        } catch (err) {
+            console.log('Service Worker cleanup in development failed:', err);
+        }
+
+        if ('caches' in window) {
+            try {
+                const keys = await caches.keys();
+                for (const key of keys) {
+                    if (key.startsWith('stom-')) {
+                        await caches.delete(key);
+                    }
+                }
+            } catch (err) {
+                console.log('Cache cleanup in development failed:', err);
+            }
+        }
+
+        return false;
+    }
+
+    try {
+        await navigator.serviceWorker.register('/service-worker.js');
+        return true;
+    } catch (err) {
+        console.log('Service Worker registration failed:', err);
+        return false;
+    }
+};
+
 window.persistData = function (key, data) {
     try {
         localStorage.setItem(key, JSON.stringify(data));
@@ -55,7 +82,6 @@ window.persistData = function (key, data) {
     }
 };
 
-// Retrieve from localStorage
 window.retrieveData = function (key) {
     try {
         const data = localStorage.getItem(key);
@@ -66,7 +92,6 @@ window.retrieveData = function (key) {
     }
 };
 
-// Clear localStorage
 window.clearLocalStorage = function (key) {
     try {
         if (key) {
@@ -81,7 +106,6 @@ window.clearLocalStorage = function (key) {
     }
 };
 
-// Get all keys in localStorage
 window.getLocalStorageKeys = function () {
     try {
         return Object.keys(localStorage);
@@ -91,15 +115,6 @@ window.getLocalStorageKeys = function () {
     }
 };
 
-// Check if device is online
 window.isOnline = function () {
     return navigator.onLine;
 };
-
-// Listen for page visibility changes to trigger sync
-document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && navigator.onLine) {
-        console.log('Page became visible and online, triggering sync');
-        // This will be handled by the UI
-    }
-});
