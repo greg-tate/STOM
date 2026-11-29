@@ -139,14 +139,46 @@ This review is based on a read-only review of the current solution. It does not 
 - Swagger and Scalar links target the active API origin.
 - Documentation matches launch settings and actual runtime output.
 
-## 6. EF migration schema and standalone SQL scripts are out of sync
+## 6. ✅ EF migration schema and standalone SQL scripts are out of sync
 
 ### Issues with schema synchronization
 
-- EF migrations include `Competitions` and foreign keys from `Games` to `Competitions` and `Tournaments`.
-- The standalone SQL scripts create Games, Scores, Tournaments, and Players but omit Competitions.
-- The standalone Tournaments table includes `CreatedAt`, but the EF Tournaments model and migration do not.
-- The standalone database setup is a separate authority from EF migrations.
+- ~~EF migrations include `Competitions` and foreign keys from `Games` to `Competitions` and `Tournaments`.~~
+- ~~The standalone SQL scripts create Games, Scores, Tournaments, and Players but omit Competitions.~~
+- ~~The standalone Tournaments table includes `CreatedAt`, but the EF Tournaments model and migration do not.~~
+- ~~The standalone database setup is a separate authority from EF migrations.~~
+
+### Status: COMPLETE ✅
+
+**Changes made:**
+
+- Established **EF Core Migrations as the canonical schema authority**
+- Updated `002-CreateTables.sql` to match EF migrations exactly:
+  - Added missing `Competitions` table
+  - Added foreign keys from `Games` → `Competitions` and `Tournaments`
+  - Standardized all timestamps to `DATETIME2` (EF default)
+  - Fixed string columns to `NVARCHAR(MAX)` for consistency
+  - Reorganized tables in dependency order with comprehensive header comments
+- Updated `Game.cs` model with:
+  - `public int? CompetitionId { get; set; }` (optional foreign key)
+  - `public int? TournamentId { get; set; }` (optional foreign key)
+- Regenerated EF migration (`20261129132513_InitialCreate`)
+- Created comprehensive `SCHEMA_SYNCHRONIZATION.md` documentation
+- Updated `README.md` and `QUICK_REFERENCE.md` to reference schema documentation
+- Installed `Microsoft.EntityFrameworkCore.Design` package for `dotnet ef` CLI support
+
+**Verification completed:**
+
+- ✅ Solution builds successfully (0 errors)
+- ✅ API starts without errors
+- ✅ Database migrations applied successfully (1 migration)
+- ✅ Health endpoint (`/health/ready`) returns HTTP 200
+- ✅ Database initialization completed with:
+  - Migration phase: SUCCESS
+  - Seeding phase: Completed
+  - Health verification: SUCCESS
+- ✅ Schema now synchronized between EF and SQL scripts
+- ✅ No foreign key constraint violations with existing data
 
 ### Proposed changes for schema synchronization
 

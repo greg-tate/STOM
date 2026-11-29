@@ -92,4 +92,7 @@ curl http://localhost:5022/api/config/server-info
 
 ## See Also
 
-See [SETUP_GUIDE.md](SETUP_GUIDE.md) for detailed setup instructions.
+- [SCHEMA_SYNCHRONIZATION.md](./SCHEMA_SYNCHRONIZATION.md) - Database schema authority & synchronization
+- [SETUP_GUIDE.md](SETUP_GUIDE.md) - Detailed setup instructions
+- [REVIEW.md](./REVIEW.md) - Project review and requirements
+

@@ -74,12 +74,23 @@ dotnet build
 
 ### Step 2: Setup Database
 
+**Recommended: Use EF Core Migrations (Authoritative)**
+
+```powershell
+cd C:\Source\Repos\STOM\STOM.API
+dotnet ef database update
+```
+
+**Alternative: Use SQL Scripts (Reference Only)**
+
 ```powershell
 # Create LocalDB instance
 sqlcmd -S "(localdb)\mssqllocaldb" -i STOM.Database\Scripts\001-CreateDatabase.sql
 sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB -i STOM.Database\Scripts\002-CreateTables.sql
 sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB -i STOM.Database\Scripts\003-SeedData.sql
 ```
+
+**📖 See [SCHEMA_SYNCHRONIZATION.md](./SCHEMA_SYNCHRONIZATION.md) for detailed schema documentation.**
 
 ### Step 3: Run API & App
 
