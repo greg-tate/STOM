@@ -9,6 +9,7 @@ public class StomDbContext : DbContext
     {
     }
 
+    public DbSet<GameType> GameTypes { get; set; }
     public DbSet<Game> Games { get; set; }
     public DbSet<Score> Scores { get; set; }
     public DbSet<Tournament> Tournaments { get; set; }
@@ -19,6 +20,15 @@ public class StomDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<GameType>()
+            .HasKey(gt => gt.Id);
+
+        modelBuilder.Entity<GameType>()
+            .HasMany(gt => gt.Games)
+            .WithOne(g => g.GameType)
+            .HasForeignKey(g => g.GameTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Game>()
             .HasMany(g => g.Scores)

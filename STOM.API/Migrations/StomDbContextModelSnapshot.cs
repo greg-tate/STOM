@@ -16,7 +16,7 @@ partial class StomDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129132513_InitialCreate";
+    public override string LastMigrationId => "20261130120546_AddGameTypeSupport";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -105,7 +105,14 @@ partial class StomDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
+                b.Property<int>("GameTypeId")
+                    .HasColumnType("int");
+
                 b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Status")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
@@ -116,9 +123,39 @@ partial class StomDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CompetitionId");
 
+                b.HasIndex("GameTypeId");
+
                 b.HasIndex("TournamentId");
 
                 b.ToTable("Games");
+            });
+
+        modelBuilder.Entity("STOM.API.Models.GameType", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("RulesJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("ScoringFormat")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Id");
+
+                b.ToTable("GameTypes");
             });
 
         modelBuilder.Entity("STOM.API.Models.Player", b =>
@@ -204,10 +241,18 @@ partial class StomDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CompetitionId")
                     .OnDelete(DeleteBehavior.Cascade);
 
+                b.HasOne("STOM.API.Models.GameType", "GameType")
+                    .WithMany("Games")
+                    .HasForeignKey("GameTypeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("STOM.API.Models.Tournament", null)
                     .WithMany("Games")
                     .HasForeignKey("TournamentId")
                     .OnDelete(DeleteBehavior.Cascade);
+
+                b.Navigation("GameType");
             });
 
         modelBuilder.Entity("STOM.API.Models.Score", b =>
@@ -229,6 +274,11 @@ partial class StomDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("STOM.API.Models.Game", b =>
             {
                 b.Navigation("Scores");
+            });
+
+        modelBuilder.Entity("STOM.API.Models.GameType", b =>
+            {
+                b.Navigation("Games");
             });
 
         modelBuilder.Entity("STOM.API.Models.Tournament", b =>

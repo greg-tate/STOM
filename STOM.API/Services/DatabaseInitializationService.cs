@@ -13,17 +13,20 @@ public class DatabaseInitializationService
     private readonly IConfiguration _configuration;
     private readonly AuditService _auditService;
     private readonly StomDbContext _context;
+    private readonly IServiceProvider _serviceProvider;
 
     public DatabaseInitializationService(
         ILogger<DatabaseInitializationService> logger,
         IConfiguration configuration,
         AuditService auditService,
-        StomDbContext context)
+        StomDbContext context,
+        IServiceProvider serviceProvider)
     {
         _logger = logger;
         _configuration = configuration;
         _auditService = auditService;
         _context = context;
+        _serviceProvider = serviceProvider;
     }
 
     /// <summary>
@@ -202,6 +205,10 @@ public class DatabaseInitializationService
                 return;
             }
 
+            // Initialize game types first (required)
+            var gameTypeService = _serviceProvider.GetRequiredService<GameTypeInitializationService>();
+            await gameTypeService.InitializeGameTypesAsync();
+
             // Only seed if tables are empty
             if (await dbContext.Games.AnyAsync())
             {
@@ -264,44 +271,56 @@ public class DatabaseInitializationService
             await dbContext.Tournaments.AddAsync(tournament);
             await dbContext.SaveChangesAsync();
 
-            // Create test Games / Scores
-            Models.Game game = new()
+            // Create test Games with game types
+            var darts = await dbContext.GameTypes.FirstOrDefaultAsync(gt => gt.Name == "Darts");
+            if (darts != null)
             {
-                Name = "Test Game 1",
-                CreatedAt = seedBaseDate
-            };
-            await dbContext.Games.AddAsync(game);
-            await dbContext.SaveChangesAsync();
+                Models.Game game = new()
+                {
+                    Name = "Test Darts Game 1",
+                    GameTypeId = darts.Id,
+                    CreatedAt = seedBaseDate,
+                    Status = "In Progress"
+                };
+                await dbContext.Games.AddAsync(game);
+                await dbContext.SaveChangesAsync();
 
-            List<Models.Score> scores =
-            [
-                new() { GameId = game.Id, Value = 10, CreatedAt = seedBaseDate },
-                new() { GameId = game.Id, Value =  8, CreatedAt = seedBaseDate.AddMinutes(1) }
-            ];
-            await dbContext.Scores.AddRangeAsync(scores);
-            await dbContext.SaveChangesAsync();
+                List<Models.Score> scores =
+                [
+                    new() { GameId = game.Id, Value = 50, CreatedAt = seedBaseDate },
+                    new() { GameId = game.Id, Value = 45, CreatedAt = seedBaseDate.AddMinutes(1) }
+                ];
+                await dbContext.Scores.AddRangeAsync(scores);
+                await dbContext.SaveChangesAsync();
+            }
 
-            // Create test scores for second game
-            game = new()
+            // Create test game for 8 Ball
+            var eightBall = await dbContext.GameTypes.FirstOrDefaultAsync(gt => gt.Name == "8Ball");
+            if (eightBall != null)
             {
-                Name = "Test Game 2",
-                CreatedAt = seedBaseDate.AddHours(1)
-            };
-            await dbContext.Games.AddAsync(game);
-            await dbContext.SaveChangesAsync();
+                Models.Game game = new()
+                {
+                    Name = "Test 8Ball Game 1",
+                    GameTypeId = eightBall.Id,
+                    CreatedAt = seedBaseDate.AddHours(1),
+                    Status = "In Progress"
+                };
+                await dbContext.Games.AddAsync(game);
+                await dbContext.SaveChangesAsync();
 
-            scores =
-            [
-                new() { GameId = game.Id, Value =  5, CreatedAt = seedBaseDate.AddHours(1) },
-                new() { GameId = game.Id, Value = 17, CreatedAt = seedBaseDate.AddHours(1).AddMinutes(1) }
-            ];
-            await dbContext.Scores.AddRangeAsync(scores);
-            await dbContext.SaveChangesAsync();
+                List<Models.Score> scores =
+                [
+                    new() { GameId = game.Id, Value = 5, CreatedAt = seedBaseDate.AddHours(1) },
+                    new() { GameId = game.Id, Value = 3, CreatedAt = seedBaseDate.AddHours(1).AddMinutes(1) }
+                ];
+                await dbContext.Scores.AddRangeAsync(scores);
+                await dbContext.SaveChangesAsync();
+            }
 
-            _logger.LogInformation("Test data seeded successfully. Created 2 games with last ID {GameId}", game.Id);
+            _logger.LogInformation("Test data seeded successfully");
             
             // Now audit logging is safe — the audit table exists
-            await _auditService.LogAsync("SEED_SUCCESS", game.Id, "System", "Test data seeded successfully. Created 2 games and 4 scores");
+            await _auditService.LogAsync("SEED_SUCCESS", null, "System", "Test data seeded successfully including game types");
             _logger.LogInformation("--- SEEDING PHASE SUCCESS ---");
         }
         catch (Exception ex)

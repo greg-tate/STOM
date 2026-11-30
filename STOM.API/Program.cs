@@ -87,6 +87,13 @@ builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<BracketGenerator>();
 builder.Services.AddScoped<PlayerImportService>();
 builder.Services.AddScoped<DatabaseInitializationService>();
+builder.Services.AddScoped<GameTypeInitializationService>(provider =>
+{
+    var context = provider.GetRequiredService<StomDbContext>();
+    var loggerFactory = provider.GetRequiredService<ILoggerFactory>();
+    var logger = loggerFactory.CreateLogger<GameTypeInitializationService>();
+    return new GameTypeInitializationService(context, logger);
+});
 builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();

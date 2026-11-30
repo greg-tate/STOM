@@ -2,11 +2,26 @@ using System.Text.Json.Serialization;
 
 namespace STOM.App.Models;
 
+public class GameType
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string ScoringFormat { get; set; } = string.Empty;
+    public string RulesJson { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 public class Game
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public int GameTypeId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string Status { get; set; } = "In Progress";
+    
+    [JsonIgnore]
+    public GameType? GameType { get; set; }
+    
     public List<Score> Scores { get; set; } = new();
 }
 
