@@ -1,0 +1,15 @@
+{
+  "name": "stom-tests",
+  "version": "1.0.0",
+  "description": "Playwright tests for STOM API",
+  "scripts": {
+    "test": "playwright test",
+    "test:section-8": "playwright test tests/section-8-validation.spec.ts",
+    "test:debug": "playwright test --debug",
+    "test:ui": "playwright test --ui",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0"
+  }
+}

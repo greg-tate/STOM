@@ -35,6 +35,16 @@ public class AdminController : ControllerBase
     [HttpPost("competitions/create")]
     public async Task<ActionResult<Tournament>> CreateCompetition(CompetitionRequest req)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        // Validate date is not in the past
+        if (req.Date < DateTime.Now.Date)
+        {
+            ModelState.AddModelError(nameof(req.Date), "Competition date must be today or in the future");
+            return BadRequest(ModelState);
+        }
+
         var competition = new Tournament { Name = req.Name, Date = req.Date, Status = "Planning" };
         _context.Tournaments.Add(competition);
         await _context.SaveChangesAsync();
@@ -112,6 +122,9 @@ public class AdminController : ControllerBase
     [HttpPost("scores/{id}/correction")]
     public async Task<ActionResult<Score>> CorrectScore(int id, AddScoreRequest request)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var score = await _context.Scores.FindAsync(id);
         if (score == null)
             return NotFound("Score not found");

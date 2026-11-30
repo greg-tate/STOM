@@ -22,6 +22,9 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest request)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         if (request == null)
             return Unauthorized(new { error = "Invalid username or password" });
 

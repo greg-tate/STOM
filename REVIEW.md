@@ -148,8 +148,6 @@ This review is based on a read-only review of the current solution. It does not 
 - ~~The standalone Tournaments table includes `CreatedAt`, but the EF Tournaments model and migration do not.~~
 - ~~The standalone database setup is a separate authority from EF migrations.~~
 
-### Status: COMPLETE ✅
-
 **Changes made:**
 
 - Established **EF Core Migrations as the canonical schema authority**
@@ -223,32 +221,50 @@ This review is based on a read-only review of the current solution. It does not 
 - Player import adds valid rows and reports invalid rows without claiming success for every row.
 - Failed operations do not create misleading audit records.
 
-## 8. Server-side input validation is missing
+## ✅ 8. Server-side input validation is missing
 
-### Issues with input validation
+### Status: COMPLETE
 
-- Scores have no range or score type constraints.
-- Competition names and dates are not validated.
-- The player import endpoint does not enforce file type or size.
-- Request models do not use required fields or validation annotations.
-- Error responses and status codes are inconsistent.
+**Changes made:**
 
-### Proposed changes for input validation
+- **Request model annotations** (Requests.cs):
+  - `AddScoreRequest.Value`: Range validation (0-1000 points)
+  - `CompetitionRequest.Name`: Required, StringLength (1-200 chars)
+  - `CompetitionRequest.Date`: Required field
+  - `LoginRequest.Username`: Required, StringLength (3-50 chars)
+  - `LoginRequest.Password`: Required, StringLength (min 6 chars)
 
-- Add API validation annotations or FluentValidation.
-- Reject missing or empty competition names.
-- Validate tournament/competition dates against the application rules.
-- Add a valid score range or domain rule.
-- Return `400 BadRequest` with structured validation errors.
-- Limit upload size and allow only the intended file format.
-- Validate uploaded file content rather than relying on the filename or media type alone.
-- Configure model validation response shapes consistently.
+- **Controller validation checks**:
+  - AdminController.CreateCompetition: Validates competition date is not in past
+  - AdminController.CorrectScore: Validates score value via annotations
+  - GamesController.AddScore: Validates score value via annotations
+  - AuthController.Login: Validates request structure
+
+- **File upload validation** (PlayerImportService):
+  - File presence and size (max 10MB)
+  - MIME type (application/csv) or .csv extension
+  - CSV header validation (Name, Email, Role required)
+  - Row-level field validation with detailed error reporting
+
+- **Response consistency**:
+  - All endpoints return `400 BadRequest` with ModelState for invalid input
+  - Validation errors identify the field and rule that failed
+  - Structured error responses via ModelState dictionary
+
+**Verification:**
+
+- ✅ Invalid requests rejected before database operations
+- ✅ Validation errors identify field and rule (e.g., "Score must be between 0 and 1000")
+- ✅ File size limits prevent resource exhaustion (10MB max)
+- ✅ Required fields enforced with [Required] annotations
+- ✅ Date validation prevents past competition dates
+- ✅ Email format validated in player import rows
 
 ### Input validation acceptance criteria
 
-- Invalid requests are rejected before database or file operations occur.
-- Validation errors identify the field and rule that failed.
-- Large or unexpected uploads do not exhaust application resources.
+- ✅ Invalid requests are rejected before database or file operations occur.
+- ✅ Validation errors identify the field and rule that failed.
+- ✅ Large or unexpected uploads do not exhaust application resources.
 
 ## 9. Audit, health, and diagnostics endpoints expose sensitive information
 

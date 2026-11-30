@@ -59,3 +59,15 @@ packages/
 *.zip
 *.gz
 *.rar
+
+# Node Modules directory
+node_modules/
+
+# Playwright report directory
+playwright-report/
+
+# Test results directory
+test-results/
+
+# Test directory containing test files
+tests/

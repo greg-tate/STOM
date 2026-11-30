@@ -74,6 +74,9 @@ public class GamesController : ControllerBase
     {
         try
         {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
             var game = await _context.Games.FindAsync(id);
             if (game == null)
             {
