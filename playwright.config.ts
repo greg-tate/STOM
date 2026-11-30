@@ -24,8 +24,15 @@ export default defineConfig({
   /* Configure projects for major browsers */
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'msedge',
+      use: { 
+        ...devices['Desktop Edge'],
+        // Uncomment the line below to connect to an existing Edge browser instance
+        // This requires Edge to be running and accepting CDP connections on the default port
+        // connectOptions: {
+        //   wsEndpoint: 'ws://localhost:9222',  // Default CDP port for Edge
+        // },
+      },
     },
   ],
 
@@ -38,3 +45,4 @@ export default defineConfig({
     stderr: 'pipe',
   },
 });
+

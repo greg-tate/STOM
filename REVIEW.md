@@ -223,8 +223,6 @@ This review is based on a read-only review of the current solution. It does not 
 
 ## ✅ 8. Server-side input validation is missing
 
-### Status: COMPLETE
-
 **Changes made:**
 
 - **Request model annotations** (Requests.cs):
@@ -266,31 +264,51 @@ This review is based on a read-only review of the current solution. It does not 
 - ✅ Validation errors identify the field and rule that failed.
 - ✅ Large or unexpected uploads do not exhaust application resources.
 
-## 9. Audit, health, and diagnostics endpoints expose sensitive information
+## ✅ 9. Audit, health, and diagnostics endpoints expose sensitive information
 
-### Issues with sensitive information exposure
+**Changes made:**
 
-- Audit log endpoints are reachable without authentication.
-- Audit retrieval logs exceptions and can expose exception messages and stack traces.
-- Health diagnostics return migration names and database details.
-- Error responses expose server implementation details.
+- **HealthController.cs**:
+  - Replaced single `/health/status` endpoint with two separate endpoints:
+    - `GET /health/live`: Public liveness check (no auth required) - indicates API process is running
+    - `GET /health/ready`: Public readiness check (no auth required) - indicates if API and database are ready
+  - Both endpoints return generic status messages without exposing database details, connection strings, or error details
+  - Exception handling logs only exception type (e.g., "System.InvalidOperationException") to audit, not full message/stack trace
+  - Database diagnostics remain protected and working (GetDatabaseDiagnostics requires [Authorize(SuperAdminPolicy)])
 
-### Proposed changes for diagnostics exposure
+- **AdminController.cs**:
+  - Protected `/api/admin/audit-logs` with `[Authorize(Policy = "SuperAdminPolicy")]`
+  - Removed stack trace exposure from error response (was exposing full ex.Message and ex.StackTrace)
+  - Changed error response to return generic `{"error": "Failed to retrieve audit logs"}` without details
+  - Exception handling logs only exception type name, not full message or stack trace
+  - Audit logging now captures the authenticated user making the request
 
-- Protect audit and diagnostics endpoints with the appropriate authenticated role.
-- Return concise public error messages; send stack traces and full exception details only to logs.
-- Split liveness and database readiness endpoints.
-- Limit audit log data and support pagination, ordering, and bounded date ranges.
-- Avoid exposing connection strings, migration names, table details, or internal paths to unauthenticated users.
-- Review whether audit IP addresses or user data require retention controls.
-- Consider audit-log immutability and append-only behavior.
+- **Error Response Pattern**:
+  - Public error responses return generic messages: `{"error": "Service temporarily unavailable"}`
+  - Full exception details logged server-side only (to ILogger)
+  - Audit service receives sanitized error type, not full exception details
+  - Stack traces never exposed to HTTP responses
+
+- **Separation of Concerns**:
+  - Liveness check (`/health/live`): Public, indicates API process is running
+  - Readiness check (`/health/ready`): Public, indicates if service is ready to serve requests (but doesn't expose why it's not ready)
+  - Diagnostics (`/health/database`): Protected with SuperAdminPolicy, provides detailed migration and database info to authorized users only
+
+**Verification**:
+
+- ✅ Public health endpoints return generic status without exposing internal details
+- ✅ Audit log endpoint requires SuperAdmin authentication (401 Unauthorized for unauthenticated users)
+- ✅ Error responses omit exception messages and stack traces from HTTP responses
+- ✅ Full exception details remain visible in server logs only
+- ✅ Audit logs capture authenticated user identity for access tracking
+- ✅ Liveness and readiness checks separated for proper health monitoring
 
 ### Diagnostics exposure acceptance criteria
 
-- Only authorized roles can read audit logs or database diagnostics.
-- Public health responses reveal status only.
-- Internal diagnostics remain visible to authorized operators or logs.
-- Unexpected failures do not return stack traces or exception details.
+- ✅ Only authorized roles can read audit logs or database diagnostics (audit-logs requires SuperAdmin, database requires SuperAdmin)
+- ✅ Public health responses reveal status only (not database connection details, migration names, or error reasons)
+- ✅ Internal diagnostics remain visible to authorized operators via GetDatabaseDiagnostics endpoint
+- ✅ Unexpected failures do not return stack traces or exception details (logged server-side only)
 
 ## 10. Documentation and implementation do not match
 

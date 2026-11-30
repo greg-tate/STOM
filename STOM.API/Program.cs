@@ -144,7 +144,6 @@ app.MapGet("/api/config/server-info", (HttpContext context) =>
     });
 })
 .WithName("ServerInfo")
-.WithOpenApi()
 .WithSummary("Get server configuration URLs")
 .WithDescription("Returns the actual server URLs for Swagger, Scalar, and API base. Useful for clients to dynamically discover API endpoints.")
 .Produces<object>(StatusCodes.Status200OK);
@@ -152,7 +151,6 @@ app.MapGet("/api/config/server-info", (HttpContext context) =>
 // Health and readiness endpoints
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }))
     .WithName("Liveness")
-    .WithOpenApi()
     .WithSummary("Check if API is alive")
     .WithDescription("Always returns 200 OK if the API is running. Used for orchestration liveness checks.")
     .Produces<object>(StatusCodes.Status200OK);
@@ -183,7 +181,6 @@ app.MapGet("/health/ready", async (StomDbContext db, ILogger<Program> logger) =>
     }
 })
 .WithName("Readiness")
-.WithOpenApi()
 .WithSummary("Check if API is ready to accept requests")
 .WithDescription("Returns 200 OK when the database is connected and migrations are applied. Returns 503 Service Unavailable if the database is not ready. Used for orchestration readiness checks.")
 .Produces<object>(StatusCodes.Status200OK)

@@ -89,33 +89,43 @@ public class AdminController : ControllerBase
     }
 
     [HttpGet("audit-logs")]
+    [Authorize(Policy = "SuperAdminPolicy")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<AuditLog>>> GetAuditLogs([FromQuery] DateTime? since)
     {
         try
         {
-            _logger.LogInformation("GetAuditLogs called with since={Since}", since);
+            var userId = User.Identity?.Name ?? "Unknown";
+            _logger.LogInformation("GetAuditLogs called by {User} with since={Since}", userId, since);
             
             if (!await _context.Database.CanConnectAsync())
             {
-                _logger.LogError("Cannot connect to database");
-                return StatusCode(500, new { error = "Database connection failed" });
+                _logger.LogError("Cannot connect to database during audit log retrieval");
+                return StatusCode(StatusCodes.Status500InternalServerError, 
+                    new { error = "Service temporarily unavailable" });
             }
 
             var query = _context.AuditLogs.AsQueryable();
-            _logger.LogInformation("AuditLogs table accessible");
 
             if (since.HasValue)
                 query = query.Where(a => a.Timestamp >= since.Value);
 
             var logs = await query.OrderByDescending(a => a.Timestamp).ToListAsync();
-            _logger.LogInformation("Retrieved {Count} audit logs", logs.Count);
+            _logger.LogInformation("Retrieved {Count} audit logs for user {User}", logs.Count, userId);
+            await _auditService.LogAsync("AUDIT_LOGS_RETRIEVED", null, userId, $"Retrieved {logs.Count} audit logs");
+            
             return Ok(logs);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error fetching audit logs: {Message}", ex.Message);
-            _logger.LogError("Stack trace: {StackTrace}", ex.StackTrace);
-            return StatusCode(500, new { error = ex.Message, stackTrace = ex.StackTrace });
+            var userId = User.Identity?.Name ?? "Unknown";
+            _logger.LogError(ex, "Error fetching audit logs for user {User}: {ErrorType}", userId, ex.GetType().Name);
+            await _auditService.LogAsync("AUDIT_LOGS_ERROR", null, userId, $"Error retrieving audit logs: {ex.GetType().Name}");
+            
+            return StatusCode(StatusCodes.Status500InternalServerError, 
+                new { error = "Failed to retrieve audit logs" });
         }
     }
 
