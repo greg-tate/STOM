@@ -5,6 +5,7 @@ public class AppInitializationService
     private readonly IndexedDbService _indexedDbService;
     private readonly OfflineCapabilityService _offlineCapabilityService;
     private readonly SyncService _syncService;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<AppInitializationService> _logger;
     private readonly SemaphoreSlim _initializeLock = new(1, 1);
     private bool _indexedDbReady;
@@ -16,11 +17,13 @@ public class AppInitializationService
         IndexedDbService indexedDbService,
         OfflineCapabilityService offlineCapabilityService,
         SyncService syncService,
+        IConfiguration configuration,
         ILogger<AppInitializationService> logger)
     {
         _indexedDbService = indexedDbService;
         _offlineCapabilityService = offlineCapabilityService;
         _syncService = syncService;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -34,6 +37,14 @@ public class AppInitializationService
         {
             if (_isInitialized)
                 return;
+
+            var enableOfflineSupport = _configuration.GetValue<bool>("Offline:EnableOfflineSupport");
+            if (!enableOfflineSupport)
+            {
+                _logger.LogInformation("Offline support is disabled in configuration");
+                _isInitialized = true;
+                return;
+            }
 
             _logger.LogInformation("Initializing app offline services...");
 

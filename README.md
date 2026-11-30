@@ -159,9 +159,11 @@ GET    /api/admin/audit-logs?since={date}          - Get logs since date
 ✅ **Security Hardening**: Sensitive information protection, error handling (Section 9)  
 ✅ **Shared Models**: Common C# classes across API and app (no DTOs needed)  
 
+**Implemented Features:**
+✅ Offline Scoring (IndexedDB queue + sync)
+✅ PWA Installation (service worker)  
+
 **Currently Planned (Not Yet Implemented):**
-⏳ Offline Scoring (IndexedDB queue + sync)  
-⏳ PWA Installation (service worker)  
 ⏳ Advanced Authentication (JWT/OAuth)  
 ⏳ Bracket Generation (semi-automated seeding)  
 ⏳ Player Import (CSV bulk upload)  

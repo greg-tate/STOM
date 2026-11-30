@@ -17,7 +17,7 @@ builder.Services.AddScoped(sp =>
     return new HttpClient { BaseAddress = new Uri(apiConfig.ApiBaseUrl) };
 });
 
-// Register all services - DO NOT initialize IndexedDB/Offline yet
+// Register all services - Offline support controlled by Offline:EnableOfflineSupport config
 builder.Services.AddScoped<IndexedDbService>();
 builder.Services.AddScoped<ApiService>();
 builder.Services.AddScoped<AdminApiService>();
