@@ -9,8 +9,8 @@
 
 ✅ **Solution Structure** - 3-project Blazor WebAssembly hybrid architecture  
 ✅ **STOM.API** - REST API running on port 5022  
-✅ **STOM.App** - Blazor PWA running on port 5173  
-✅ **Database** - SQL Server with auto-migrations on startup  
+✅ **STOM.App** - Blazor WebAssembly app running on port 5049  
+✅ **Database** - SQL Server with Entity Framework migrations  
 ✅ **Documentation** - See SETUP_GUIDE.md for quick start  
 
 ---

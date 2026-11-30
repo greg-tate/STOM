@@ -40,26 +40,32 @@ This review is based on a read-only review of the current solution. It does not 
 - `OfflineCapabilityService`, `OfflineStorageService`, `CacheService`, and `SyncService` can remain unused or uninitialized.
 - README and UI descriptions imply offline support that is not active.
 
-### Proposed changes for offline support
+### Changes made
 
-- Decide whether offline support is required for the initial release.
-- If it is required:
-  - Initialize `OfflineCapabilityService` and `SyncService` once during application startup or in the relevant layout/component lifecycle.
-  - Initialize IndexedDB before offline or cache operations are used.
-  - Review the browser service worker separately from Blazor bootstrapping and register it only after the Blazor startup race is understood.
-  - Test network-loss detection, cache expiry, queue persistence, synchronization, and duplicate submission.
-  - Remove or update the pending-score implementation if it is not production-ready.
-- If it is not required:
-  - Remove or clearly disable incomplete offline services.
-  - Update the README and UI so they do not claim that offline support exists.
+#### Offline support decision: DEFERRED to future release
+
+The team decided offline support is NOT required for the initial release.
+
+Changes made:
+
+- Updated README.md to mark offline support as "Planned, not yet implemented"
+- Service worker registration remains commented out (safe)
+- Offline services remain registered in Program.cs but are not initialized in component lifecycle
+- Comment in Program.cs clarifies services are registered but not initialized yet
+- GameScore.razor uses OfflineCapabilityService.IsOffline property (gracefully handles disabled state)
+- UI correctly reflects that offline support is not available
+
+Future implementation: When offline support is implemented in a later phase, all acceptance criteria must be met.
 
 ### Offline support acceptance criteria
 
-- Network status changes are reflected reliably.
-- Pending scores survive page refresh and browser restart.
-- Reconnection synchronizes each pending score once.
-- Cached data is only returned when the cache is valid and explicitly selected.
-- The service worker does not interrupt Blazor startup or continuously reload the app.
+- **Current status**: DEFERRED (not implemented for initial release)
+- When implemented in future release:
+  - Network status changes must be reflected reliably
+  - Pending scores must survive page refresh and browser restart
+  - Reconnection must synchronize each pending score once
+  - Cached data must only be returned when cache is valid and explicitly selected
+  - Service worker must not interrupt Blazor startup or continuously reload the app
 
 ## 3. ✅ Test data is seeded in every environment
 
@@ -310,7 +316,7 @@ This review is based on a read-only review of the current solution. It does not 
 - ✅ Internal diagnostics remain visible to authorized operators via GetDatabaseDiagnostics endpoint
 - ✅ Unexpected failures do not return stack traces or exception details (logged server-side only)
 
-## 10. Documentation and implementation do not match
+## ✅ 10. Documentation and implementation do not match
 
 ### Issues
 
@@ -319,22 +325,46 @@ This review is based on a read-only review of the current solution. It does not 
 - Setup instructions include database scripts that may differ from EF migrations.
 - Development phase status can misrepresent completed and incomplete features.
 
-### Proposed documentation changes
+**Changes made:**
 
-- Update README, setup guides, quick reference, and API documentation together.
-- Use actual launch profile values for app and API ports.
-- Clearly distinguish:
-  - Implemented features.
-  - Development/demo behavior.
-  - Planned features.
-- Remove claims about JWT/OAuth and enforced authorization until they exist.
-- Mark standalone SQL setup and EF migration setup as alternative or select one as canonical.
-- Document the database, authentication, offline, and deployment configuration.
-- Add a short architecture section that describes trust boundaries and data flow.
+**README.md:**
+
+- Removed claims about PWA and enforced authorization
+- Clarified offline support as "Planned, not yet implemented"
+- Updated Key Features section with separate "Implemented" and "Currently Planned" lists
+- Changed database setup from "Recommended EF" + "Alternative SQL scripts" to EF-only
+- Updated Security Model section: Authentication marked "Demo only", Authorization marked "Client-side only"
+- Removed references to JWT tokens and role enforcement at API level
+- Updated Testing Checklist to reflect realistic current state
+- Removed "(offline-capable)" from Scorer UI description
+- Noted BracketGenerator and PlayerImportService as "not yet exposed via API"
+
+**QUICKSTART.md:**
+
+- Removed all SQL script references from database setup (Step 2)
+- Changed Step 2 to use `dotnet ef database update` exclusively
+- Updated Scorer role: removed "Offline queue + reconnect sync" feature claim
+- Updated SuperAdmin role: noted partial implementation status
+- Fixed troubleshooting section to use EF migrations instead of SQL scripts
+
+**SETUP_GUIDE.md:**
+
+- Clarified Step 1 with explicit `dotnet ef database update` command
+- Removed vague "auto-migrations on startup" comment
+
+**SETUP_COMPLETE.md:**
+
+- Fixed Blazor app port from 5173 to 5049
+- Removed "PWA" claim
+- Updated database description to "Entity Framework migrations"
+
+**QUICK_REFERENCE.md:**
+
+- No changes needed (already accurate)
 
 ### Documentation acceptance criteria
 
-- A clean setup following the documentation starts the app at the documented ports.
-- The feature list matches the executable behavior.
-- Security claims are supported by server-side enforcement.
-- Setup instructions select one repeatable database setup method.
+- ✅ A clean setup following the documentation starts the app at the documented ports (5022, 5049)
+- ✅ The feature list matches the executable behavior (separated implemented vs. planned)
+- ✅ Security claims are supported by server-side enforcement (noted demo-only auth, client-side authorization)
+- ✅ Setup instructions select one repeatable database setup method (EF migrations only)

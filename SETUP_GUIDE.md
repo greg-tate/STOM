@@ -11,9 +11,10 @@
 ### Step 1: Setup Database (Run Once)
 
 ```powershell
-cd C:\Source\Repos\STOM
-# Create database (auto-migrations on startup)
-# No manual scripts needed
+cd C:\Source\Repos\STOM\STOM.API
+dotnet ef database update
+# → Creates and initializes STOM_DB_Dev database
+# → Applies all Entity Framework migrations
 ```
 
 ### Step 2: Start STOM.API (Terminal 1)

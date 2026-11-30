@@ -15,8 +15,8 @@ STOM/
 │   │   └── StomDbContext.cs         (EF Core DbContext)
 │   └── Services/
 │       ├── AuditService.cs          (Log admin operations)
-│       ├── BracketGenerator.cs
-│       └── PlayerImportService.cs
+│       ├── BracketGenerator.cs       (Planned - not yet exposed via API)
+│       └── PlayerImportService.cs    (Planned - not yet exposed via API)
 │
 ├── STOM.App/                 ← Blazor WASM PWA (Port 5049)
 │   ├── Pages/
@@ -49,11 +49,14 @@ STOM/
 ### Why Hybrid 3-Project?
 
 - **3 projects** instead of 4 (simpler management)
-- **Single PWA** for all roles (Scorer, Admin, SuperAdmin)
+- **Single Blazor app** for all roles (Scorer, Admin, SuperAdmin)
 - **Code reuse** across all layers
-- **Offline scoring support** for mobile scorers (IndexedDB queue + API sync)
 - **Audit trail** for all admin operations
-- **Enterprise pattern** (REST API + role-based auth)
+- **Role-based authorization** (Scorer, Admin, SuperAdmin)
+
+**Future features (planned but not yet implemented):**
+- Offline scoring support with IndexedDB queue + API sync
+- PWA installation to home screen
 
 ### Technology Stack
 
@@ -74,21 +77,14 @@ dotnet build
 
 ### Step 2: Setup Database
 
-**Recommended: Use EF Core Migrations (Authoritative)**
+**Use EF Core Migrations (Authoritative Source)**
 
 ```powershell
 cd C:\Source\Repos\STOM\STOM.API
 dotnet ef database update
 ```
 
-**Alternative: Use SQL Scripts (Reference Only)**
-
-```powershell
-# Create LocalDB instance
-sqlcmd -S "(localdb)\mssqllocaldb" -i STOM.Database\Scripts\001-CreateDatabase.sql
-sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB -i STOM.Database\Scripts\002-CreateTables.sql
-sqlcmd -S "(localdb)\mssqllocaldb" -d STOM_DB -i STOM.Database\Scripts\003-SeedData.sql
-```
+The database schema is managed entirely through Entity Framework migrations in `STOM.API/Migrations/`. All schema changes must go through the migration system.
 
 **📖 See [SCHEMA_SYNCHRONIZATION.md](./SCHEMA_SYNCHRONIZATION.md) for detailed schema documentation.**
 
@@ -118,7 +114,7 @@ dotnet run
 1. Open browser → <http://localhost:5049>
 2. Choose role (Scorer, Admin, or SuperAdmin)
 3. Navigate to corresponding UI:
-   - **Scorer**: Enter scores (offline-capable)
+   - **Scorer**: Enter scores
    - **Admin**: View dashboards and standings
    - **SuperAdmin**: Access admin console and audit logs
 
@@ -158,11 +154,17 @@ GET    /api/admin/audit-logs?since={date}          - Get logs since date
 ## Key Features
 
 ✅ **Role-Based UI**: Single app, different interfaces based on login role  
-✅ **Offline Scoring**: IndexedDB-backed pending queue with reconnect sync  
 ✅ **Admin Auditing**: Every admin operation logged with timestamp, user, IP  
-✅ **PWA Installable**: Install to home screen from Chrome/Firefox  
+✅ **Input Validation**: Server-side validation for all requests (Section 8)  
+✅ **Security Hardening**: Sensitive information protection, error handling (Section 9)  
 ✅ **Shared Models**: Common C# classes across API and app (no DTOs needed)  
-✅ **Enterprise Security**: OAuth-ready, role-based authorization  
+
+**Currently Planned (Not Yet Implemented):**
+⏳ Offline Scoring (IndexedDB queue + sync)  
+⏳ PWA Installation (service worker)  
+⏳ Advanced Authentication (JWT/OAuth)  
+⏳ Bracket Generation (semi-automated seeding)  
+⏳ Player Import (CSV bulk upload)  
 
 ## Configuration
 
@@ -195,17 +197,36 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri("http://
 
 ## Offline behavior
 
-- Offline services initialize once during app startup.
-- Pending scores are stored in IndexedDB and synced when connectivity returns.
-- Service worker registration is disabled in Development and enabled in Production only.
+**Status: Planned, not yet implemented**
+
+Offline support is currently disabled. Future implementation will include:
+- Offline score queue stored in IndexedDB
+- Synchronization when connectivity returns
+- Service worker for offline capability (development-only or when enabled)
+
+Currently, the application requires online connectivity to function.
 
 ## Security Model
 
 ### Authentication
 
-- Login returns JWT token with role (Scorer, Admin, SuperAdmin)
-- Roles determine accessible UI pages and API endpoints
-- SuperAdmin role required for /api/admin/* endpoints
+**Status: Demo only, production authentication not yet implemented**
+
+- Currently uses in-memory role selection (Scorer, Admin, SuperAdmin)
+- No login mechanism enforced at the API
+- Production implementation planned: JWT token or ASP.NET Core Identity
+
+### Authorization
+
+**Status: Client-side only, server-side enforcement not yet implemented**
+
+- Client-side role checks determine UI visibility
+- API endpoints do not enforce authorization (no [Authorize] attributes yet)
+- Production implementation required:
+  - [Authorize] attributes on protected controllers
+  - Role policies for each endpoint
+  - 401 Unauthorized for missing authentication
+  - 403 Forbidden for insufficient permissions
 
 ### Audit Logging
 
@@ -213,16 +234,10 @@ All admin operations logged to AuditLogs table with:
 
 - Timestamp (UTC)
 - Action (Create, Update, Delete, etc.)
-- PerformedBy (User email)
+- PerformedBy (User identifier)
 - EntityId (affected record ID)
 - Details (operation details)
 - IpAddress (request source)
-
-### Authorization
-
-- [Authorize] on API controllers enforces authentication
-- [Authorize(Roles = "SuperAdmin")] on admin endpoints
-- Client-side @attribute [Authorize(Roles = "SuperAdmin")] on pages
 
 ## Database Design
 
@@ -242,10 +257,16 @@ All admin operations logged to AuditLogs table with:
 
 ## Testing Checklist
 
-- [ ] Scorer: Enter scores offline, sync when online
-- [ ] Admin: View dashboards and game standings
-- [ ] SuperAdmin: Create competitions and view audit logs
-- [ ] PWA (Production): Install to home screen
+**Current Implementation Status:**
+
+- [x] Scorer: Enter and submit scores (online only)
+- [x] Admin: View dashboards and game standings (read-only)
+- [x] SuperAdmin: View audit logs (read-only)
+- [ ] Offline support: Score queue and synchronization (planned)
+- [ ] PWA installation to home screen (planned)
+- [ ] Authentication enforcement at API (planned)
+- [ ] Authorization policies on protected endpoints (planned)
+- [ ] Bracket generation and player import (backend services exist, not exposed via API)
 - [ ] Offline: Verify pending queue survives refresh and syncs on reconnect
 - [ ] Security: Verify admin endpoints require SuperAdmin role
 - [ ] Audit: Verify all admin operations logged
